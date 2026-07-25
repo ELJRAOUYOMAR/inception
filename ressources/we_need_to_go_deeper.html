@@ -1,0 +1,3240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inception — Deep Docker & DevSecOps Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0b0f;
+    --bg2: #0f1117;
+    --bg3: #141720;
+    --bg4: #1a1f2e;
+    --surface: #1e2333;
+    --surface2: #252b3d;
+    --border: #2a3147;
+    --border2: #344060;
+    --text: #e2e8f7;
+    --text2: #9aa5c4;
+    --text3: #5d6a8a;
+    --accent: #4f8ef7;
+    --accent2: #7c6af5;
+    --accent3: #00d4aa;
+    --accent4: #f5a623;
+    --red: #f06060;
+    --green: #50d890;
+    --yellow: #f5c842;
+    --pink: #f06bbd;
+    --glow: rgba(79,142,247,0.15);
+    --glow2: rgba(124,106,245,0.1);
+  }
+
+  /* ── LIGHT MODE VARIABLES ── */
+  html.light {
+    --bg: #f5f6fa;
+    --bg2: #ffffff;
+    --bg3: #eef0f6;
+    --bg4: #e4e7f0;
+    --surface: #dde1ee;
+    --surface2: #d0d5e8;
+    --border: #d0d5e8;
+    --border2: #b8bfd6;
+    --text: #1a1f35;
+    --text2: #3d4566;
+    --text3: #7a84a8;
+    --accent: #2563eb;
+    --accent2: #6d4fd4;
+    --accent3: #0aaa85;
+    --accent4: #d97706;
+    --red: #dc2626;
+    --green: #16a34a;
+    --yellow: #ca8a04;
+    --pink: #db2777;
+    --glow: rgba(37,99,235,0.10);
+    --glow2: rgba(109,79,212,0.07);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    line-height: 1.75;
+    overflow-x: hidden;
+  }
+
+  /* NOISE TEXTURE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* ── SIDEBAR TRANSITIONS ── */
+  .sidebar {
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    width: 260px;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 100;
+    padding: 0 0 40px 0;
+    transition: transform 0.3s cubic-bezier(0.4,0,0.2,1), width 0.3s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  body.sidebar-hidden .sidebar {
+    transform: translateX(-260px);
+  }
+
+  .main {
+    margin-left: 260px;
+    min-height: 100vh;
+    transition: margin-left 0.3s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  body.sidebar-hidden .main {
+    margin-left: 0;
+  }
+
+  .progress-bar {
+    position: fixed;
+    top: 0; left: 260px; right: 0;
+    height: 2px;
+    background: var(--border);
+    z-index: 200;
+    transition: left 0.3s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  body.sidebar-hidden .progress-bar {
+    left: 0;
+  }
+
+  /* ── FLOATING CONTROLS (theme + sidebar toggle) ── */
+  .controls {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 300;
+  }
+
+  .ctrl-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+    text-decoration: none;
+    line-height: 1;
+  }
+
+  .ctrl-btn:hover {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    transform: scale(1.08);
+    box-shadow: 0 4px 20px rgba(79,142,247,0.35);
+  }
+
+  /* Sidebar toggle button — top left, always visible */
+  .sidebar-toggle {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 300;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border2);
+    background: var(--surface);
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+
+  .sidebar-toggle:hover {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  /* Light mode specific overrides for code blocks */
+  html.light .code-body { color: #383a42; background: var(--bg2); }
+  html.light .kw  { color: #a626a4; }
+  html.light .str { color: #50a14f; }
+  html.light .cmt { color: #a0a1a7; }
+  html.light .num { color: #986801; }
+  html.light .fn  { color: #4078f2; }
+  html.light .var { color: #e45649; }
+  html.light .prop{ color: #c18401; }
+  html.light .op  { color: #0184bc; }
+  html.light .punc{ color: #383a42; }
+  html.light .hero-bg { opacity: 0.5; }
+  html.light body::before { opacity: 0.15; }
+  html.light .diagram { background: var(--bg3); }
+  html.light .file-tree { background: var(--bg3); }
+
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .sidebar-logo {
+    padding: 28px 24px 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+
+  .sidebar-logo .logo-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.5px;
+  }
+
+  .sidebar-logo .logo-sub {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .nav-section {
+    padding: 6px 16px 2px;
+    font-size: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-top: 8px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 24px;
+    font-size: 13px;
+    color: var(--text2);
+    text-decoration: none;
+    transition: all 0.2s;
+    border-left: 2px solid transparent;
+    cursor: pointer;
+  }
+
+  .nav-item:hover {
+    color: var(--text);
+    background: var(--bg3);
+    border-left-color: var(--accent);
+  }
+
+  .nav-item .nav-icon {
+    font-size: 14px;
+    width: 18px;
+    flex-shrink: 0;
+  }
+
+  /* ── PROGRESS FILL ── */
+
+  /* HERO */
+  .hero {
+    position: relative;
+    padding: 100px 80px 80px;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 60% 50% at 80% 50%, rgba(79,142,247,0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 60% at 20% 80%, rgba(124,106,245,0.06) 0%, transparent 70%);
+  }
+
+  .hero-grid {
+    position: absolute;
+    inset: 0;
+    background-image: 
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 50px 50px;
+    opacity: 0.15;
+    mask-image: radial-gradient(ellipse at center, black 0%, transparent 70%);
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    background: rgba(79,142,247,0.1);
+    border: 1px solid rgba(79,142,247,0.3);
+    border-radius: 100px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    margin-bottom: 28px;
+    position: relative;
+  }
+
+  .hero-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(42px, 5vw, 72px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    position: relative;
+    max-width: 700px;
+  }
+
+  .hero h1 .line1 { color: var(--text); }
+  .hero h1 .line2 {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 50%, var(--pink) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-desc {
+    margin-top: 24px;
+    max-width: 580px;
+    font-size: 17px;
+    color: var(--text2);
+    line-height: 1.7;
+    position: relative;
+  }
+
+  .hero-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 36px;
+    position: relative;
+  }
+
+  .tag {
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    border: 1px solid;
+  }
+
+  .tag-blue { background: rgba(79,142,247,0.1); border-color: rgba(79,142,247,0.3); color: var(--accent); }
+  .tag-purple { background: rgba(124,106,245,0.1); border-color: rgba(124,106,245,0.3); color: var(--accent2); }
+  .tag-green { background: rgba(80,216,144,0.1); border-color: rgba(80,216,144,0.3); color: var(--green); }
+  .tag-yellow { background: rgba(245,200,66,0.1); border-color: rgba(245,200,66,0.3); color: var(--yellow); }
+  .tag-red { background: rgba(240,96,96,0.1); border-color: rgba(240,96,96,0.3); color: var(--red); }
+  .tag-pink { background: rgba(240,107,189,0.1); border-color: rgba(240,107,189,0.3); color: var(--pink); }
+  .tag-teal { background: rgba(0,212,170,0.1); border-color: rgba(0,212,170,0.3); color: var(--accent3); }
+
+  /* CONTENT AREA */
+  .content {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 80px 120px;
+  }
+
+  /* SECTION */
+  .section {
+    padding-top: 80px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 36px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text3);
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 4px;
+  }
+
+  .section-icon {
+    width: 42px; height: 42px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .icon-blue { background: rgba(79,142,247,0.15); border: 1px solid rgba(79,142,247,0.25); }
+  .icon-purple { background: rgba(124,106,245,0.15); border: 1px solid rgba(124,106,245,0.25); }
+  .icon-green { background: rgba(80,216,144,0.15); border: 1px solid rgba(80,216,144,0.25); }
+  .icon-yellow { background: rgba(245,200,66,0.15); border: 1px solid rgba(245,200,66,0.25); }
+  .icon-red { background: rgba(240,96,96,0.15); border: 1px solid rgba(240,96,96,0.25); }
+  .icon-pink { background: rgba(240,107,189,0.15); border: 1px solid rgba(240,107,189,0.25); }
+  .icon-teal { background: rgba(0,212,170,0.15); border: 1px solid rgba(0,212,170,0.25); }
+  .icon-orange { background: rgba(245,166,35,0.15); border: 1px solid rgba(245,166,35,0.25); }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 36px 0 14px;
+    letter-spacing: -0.3px;
+  }
+
+  h4 {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--accent);
+    margin: 24px 0 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 12px;
+  }
+
+  p {
+    color: var(--text2);
+    margin-bottom: 16px;
+    font-size: 15.5px;
+  }
+
+  strong { color: var(--text); font-weight: 500; }
+
+  /* CODE BLOCKS */
+  .code-block {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 20px 0;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .code-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .code-dots span {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+
+  .dot-red { background: #ff5f57; }
+  .dot-yellow { background: #ffbd2e; }
+  .dot-green { background: #28ca40; }
+
+  .code-lang {
+    font-size: 11px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+
+  .code-body {
+    padding: 20px;
+    font-size: 13px;
+    line-height: 1.7;
+    overflow-x: auto;
+    color: #abb2bf;
+    white-space: pre;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
+  .code-body::-webkit-scrollbar { height: 4px; }
+  .code-body::-webkit-scrollbar-track { background: var(--bg2); }
+  .code-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* Syntax highlight classes */
+  .kw { color: #c678dd; } /* keyword */
+  .str { color: #98c379; } /* string */
+  .cmt { color: #5c6370; font-style: italic; } /* comment */
+  .num { color: #d19a66; } /* number */
+  .fn { color: #61afef; } /* function */
+  .var { color: #e06c75; } /* variable */
+  .prop { color: #e5c07b; } /* property */
+  .punc { color: #abb2bf; } /* punctuation */
+  .op { color: #56b6c2; } /* operator */
+
+  /* INFO CARDS */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin: 20px 0;
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 20px 0;
+  }
+
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* CALLOUT BOXES */
+  .callout {
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin: 20px 0;
+    border-left: 3px solid;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+
+  .callout-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .callout-content { flex: 1; }
+  .callout-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .callout-body { font-size: 14px; color: var(--text2); margin: 0; }
+
+  .callout-info { background: rgba(79,142,247,0.07); border-color: var(--accent); }
+  .callout-info .callout-title { color: var(--accent); }
+
+  .callout-warn { background: rgba(245,200,66,0.07); border-color: var(--yellow); }
+  .callout-warn .callout-title { color: var(--yellow); }
+
+  .callout-danger { background: rgba(240,96,96,0.07); border-color: var(--red); }
+  .callout-danger .callout-title { color: var(--red); }
+
+  .callout-success { background: rgba(80,216,144,0.07); border-color: var(--green); }
+  .callout-success .callout-title { color: var(--green); }
+
+  /* COMPARISON TABLE */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 14px;
+  }
+
+  .compare-table th {
+    background: var(--bg3);
+    padding: 12px 16px;
+    text-align: left;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+
+  .compare-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    color: var(--text2);
+    vertical-align: top;
+  }
+
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table td:last-child, .compare-table th:last-child { border-right: none; }
+  .compare-table tr:hover td { background: var(--bg3); }
+
+  /* ARCHITECTURE DIAGRAM */
+  .diagram {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    margin: 24px 0;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+  }
+
+  /* INLINE CODE */
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 13px;
+    color: var(--accent3);
+  }
+
+  /* STEP LIST */
+  .step-list {
+    list-style: none;
+    margin: 16px 0;
+  }
+
+  .step-list li {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+    align-items: flex-start;
+  }
+
+  .step-num {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .step-content { flex: 1; }
+  .step-content strong { display: block; margin-bottom: 4px; color: var(--text); }
+  .step-content p { margin: 0; font-size: 14px; }
+
+  /* CONCEPT CARDS */
+  .concept-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+  }
+
+  .concept-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .concept-card:hover {
+    border-color: var(--border2);
+    transform: translateY(-2px);
+  }
+
+  .concept-card .c-icon {
+    font-size: 24px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .concept-card .c-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  .concept-card .c-desc {
+    font-size: 13.5px;
+    color: var(--text2);
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  /* NAMESPACE VISUAL */
+  .ns-container {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 20px 0;
+  }
+
+  .ns-header {
+    background: var(--bg3);
+    padding: 10px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ns-body {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+  }
+
+  .ns-item {
+    padding: 16px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+
+  .ns-item:nth-child(3n) { border-right: none; }
+  .ns-item:nth-last-child(-n+3) { border-bottom: none; }
+
+  .ns-name {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .ns-desc {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.5;
+  }
+
+  /* DIVIDER */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin: 60px 0;
+  }
+
+  /* BREADCRUMB / PROGRESS */
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    width: 0%;
+    transition: width 0.1s;
+  }
+
+  /* SECURITY MATRIX */
+  .security-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-size: 14px;
+  }
+
+  .security-level {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    flex-shrink: 0;
+  }
+
+  .level-critical { background: rgba(240,96,96,0.2); color: var(--red); border: 1px solid rgba(240,96,96,0.3); }
+  .level-high { background: rgba(245,166,35,0.2); color: var(--accent4); border: 1px solid rgba(245,166,35,0.3); }
+  .level-medium { background: rgba(245,200,66,0.2); color: var(--yellow); border: 1px solid rgba(245,200,66,0.3); }
+  .level-low { background: rgba(80,216,144,0.2); color: var(--green); border: 1px solid rgba(80,216,144,0.3); }
+
+  /* FILE TREE */
+  .file-tree {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 2;
+  }
+
+  .ft-dir { color: var(--accent); }
+  .ft-file { color: var(--text2); }
+  .ft-secret { color: var(--red); }
+  .ft-config { color: var(--yellow); }
+  .ft-docker { color: var(--accent3); }
+  .ft-note { color: var(--text3); font-style: italic; }
+
+  /* RESPONSIVE */
+  @media (max-width: 1100px) {
+    .sidebar { width: 220px; }
+    body:not(.sidebar-hidden) .main { margin-left: 220px; }
+    body:not(.sidebar-hidden) .progress-bar { left: 220px; }
+    .hero { padding: 80px 40px 60px; }
+    .content { padding: 0 40px 80px; }
+  }
+
+  @media (max-width: 768px) {
+    body:not(.sidebar-hidden) .sidebar { transform: translateX(-260px); }
+    body:not(.sidebar-hidden) .main { margin-left: 0; }
+    body:not(.sidebar-hidden) .progress-bar { left: 0; }
+    .hero { padding: 60px 24px 40px; }
+    .content { padding: 0 24px 60px; }
+    .card-grid { grid-template-columns: 1fr; }
+    .ns-body { grid-template-columns: 1fr 1fr; }
+    .controls { bottom: 20px; right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR TOGGLE (top-left, always visible) -->
+<button class="sidebar-toggle" id="sidebarToggle" title="Toggle sidebar" aria-label="Toggle sidebar">☰</button>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-title">⬡ Inception Guide</div>
+    <div class="logo-sub">Docker & DevSecOps</div>
+  </div>
+
+  <div class="nav-section">Foundation</div>
+  <a class="nav-item" href="#linux-internals"><span class="nav-icon">🐧</span> Linux Internals</a>
+  <a class="nav-item" href="#containers-vs-vms"><span class="nav-icon">📦</span> Containers vs VMs</a>
+  <a class="nav-item" href="#docker-images"><span class="nav-icon">🏗️</span> Docker Images & Layers</a>
+
+  <div class="nav-section">Docker Core</div>
+  <a class="nav-item" href="#dockerfiles"><span class="nav-icon">📄</span> Dockerfiles</a>
+  <a class="nav-item" href="#pid1"><span class="nav-icon">⚙️</span> PID 1 & Daemons</a>
+  <a class="nav-item" href="#networking"><span class="nav-icon">🌐</span> Networking</a>
+  <a class="nav-item" href="#volumes"><span class="nav-icon">💾</span> Volumes & Storage</a>
+  <a class="nav-item" href="#compose"><span class="nav-icon">🎵</span> Docker Compose</a>
+
+  <div class="nav-section">Services</div>
+  <a class="nav-item" href="#nginx"><span class="nav-icon">⚡</span> NGINX & TLS</a>
+  <a class="nav-item" href="#wordpress"><span class="nav-icon">🌀</span> WordPress + php-fpm</a>
+  <a class="nav-item" href="#mariadb"><span class="nav-icon">🗄️</span> MariaDB</a>
+
+  <div class="nav-section">Security</div>
+  <a class="nav-item" href="#secrets"><span class="nav-icon">🔐</span> Secrets Management</a>
+  <a class="nav-item" href="#security"><span class="nav-icon">🛡️</span> Container Security</a>
+  <a class="nav-item" href="#tls-deep"><span class="nav-icon">🔒</span> TLS Deep Dive</a>
+
+  <div class="nav-section">Project</div>
+  <a class="nav-item" href="#architecture"><span class="nav-icon">🏛️</span> Full Architecture</a>
+  <a class="nav-item" href="#structure"><span class="nav-icon">📁</span> Project Structure</a>
+  <a class="nav-item" href="#comparisons"><span class="nav-icon">⚖️</span> Key Comparisons</a>
+  <a class="nav-item" href="#bonus"><span class="nav-icon">⭐</span> Bonus Services</a>
+  <a class="nav-item" href="#devsecops"><span class="nav-icon">🚀</span> DevSecOps Path</a>
+
+  <div class="nav-section">Deep Dives</div>
+  <a class="nav-item" href="#mariadb"><span class="nav-icon">🗄️</span> MariaDB Internals</a>
+  <a class="nav-item" href="#env-reference"><span class="nav-icon">🔧</span> .env Reference</a>
+  <a class="nav-item" href="#healthchecks"><span class="nav-icon">💊</span> Healthchecks</a>
+
+  <div class="nav-section">Exam Prep</div>
+  <a class="nav-item" href="#evaluation"><span class="nav-icon">🎓</span> Eval Q&amp;A</a>
+  <a class="nav-item" href="#mistakes"><span class="nav-icon">⚠️</span> Common Mistakes</a>
+  <a class="nav-item" href="#cheatsheet"><span class="nav-icon">⚡</span> Cheatsheet</a>
+</nav>
+
+<!-- PROGRESS BAR -->
+<div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+<!-- MAIN -->
+<main class="main">
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-grid"></div>
+    <div class="hero-badge">42 School Project — Version 5.2</div>
+    <h1>
+      <span class="line1">Docker &amp;</span><br>
+      <span class="line2">Inception</span>
+    </h1>
+    <p class="hero-desc">
+      A deep technical guide covering every concept you need to master — from Linux kernel internals to container security, TLS cryptography, and DevSecOps practices.
+    </p>
+    <div class="hero-tags">
+      <span class="tag tag-blue">Docker</span>
+      <span class="tag tag-purple">Namespaces</span>
+      <span class="tag tag-green">NGINX</span>
+      <span class="tag tag-yellow">TLS 1.3</span>
+      <span class="tag tag-teal">MariaDB</span>
+      <span class="tag tag-pink">WordPress</span>
+      <span class="tag tag-red">Security</span>
+      <span class="tag tag-blue">php-fpm</span>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 1: LINUX INTERNALS -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="linux-internals">
+      <div class="section-header">
+        <span class="section-number">01</span>
+        <div class="section-icon icon-blue">🐧</div>
+        <h2 class="section-title">Linux Internals — What Makes Containers Possible</h2>
+      </div>
+
+      <p>Containers are not magic. They are a combination of <strong>three Linux kernel features</strong> working together: Namespaces, Control Groups (cgroups), and Union Filesystems. Understanding these is what separates someone who uses Docker from someone who truly understands it.</p>
+
+      <h3>Linux Namespaces — The Isolation Mechanism</h3>
+      <p>A namespace wraps a global system resource in an abstraction, making processes inside the namespace believe they have their own isolated instance. Docker creates a new set of namespaces for each container.</p>
+
+      <div class="ns-container">
+        <div class="ns-header">LINUX NAMESPACES — 7 TYPES</div>
+        <div class="ns-body">
+          <div class="ns-item">
+            <span class="ns-name">pid</span>
+            <span class="ns-desc">Process isolation. PID 1 inside container ≠ PID 1 on host. Container processes can't see host processes.</span>
+          </div>
+          <div class="ns-item">
+            <span class="ns-name">net</span>
+            <span class="ns-desc">Each container gets its own network stack: interfaces, routing tables, firewall rules, ports.</span>
+          </div>
+          <div class="ns-item">
+            <span class="ns-name">mnt</span>
+            <span class="ns-desc">Independent filesystem mount points. Container sees its own root filesystem, not the host's.</span>
+          </div>
+          <div class="ns-item">
+            <span class="ns-name">uts</span>
+            <span class="ns-desc">Hostname and domain name isolation. Each container can have its own hostname.</span>
+          </div>
+          <div class="ns-item">
+            <span class="ns-name">ipc</span>
+            <span class="ns-desc">Inter-process communication isolation. Shared memory, semaphores, message queues.</span>
+          </div>
+          <div class="ns-item">
+            <span class="ns-name">user</span>
+            <span class="ns-desc">UID/GID mapping. Root inside container (UID 0) can map to unprivileged user on host.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-info">
+        <span class="callout-icon">💡</span>
+        <div class="callout-content">
+          <div class="callout-title">Key Insight</div>
+          <p class="callout-body">Containers share the <strong>host kernel</strong>. A VM has its own kernel. This is why containers start in milliseconds and why a kernel vulnerability can affect all containers on a host. It's also why you can't run a Windows container on a Linux host natively.</p>
+        </div>
+      </div>
+
+      <h3>Control Groups (cgroups) — Resource Limits</h3>
+      <p>Namespaces give isolation, but cgroups give <strong>resource control</strong>. They limit and account for CPU, memory, I/O, and network bandwidth for groups of processes.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">docker-compose.yml — cgroup limits</span>
+        </div>
+        <div class="code-body">
+<span class="prop">services</span><span class="punc">:</span>
+  <span class="prop">wordpress</span><span class="punc">:</span>
+    <span class="prop">deploy</span><span class="punc">:</span>
+      <span class="prop">resources</span><span class="punc">:</span>
+        <span class="prop">limits</span><span class="punc">:</span>
+          <span class="prop">cpus</span><span class="punc">:</span> <span class="str">'0.50'</span>    <span class="cmt"># max 50% of one CPU core</span>
+          <span class="prop">memory</span><span class="punc">:</span> <span class="str">512M</span>  <span class="cmt"># max 512 MB RAM</span>
+        <span class="prop">reservations</span><span class="punc">:</span>
+          <span class="prop">cpus</span><span class="punc">:</span> <span class="str">'0.25'</span>    <span class="cmt"># guaranteed minimum</span>
+          <span class="prop">memory</span><span class="punc">:</span> <span class="str">128M</span>
+        </div>
+      </div>
+
+      <h3>Union Filesystems (OverlayFS)</h3>
+      <p>Docker images are made of <strong>layers</strong>. Each instruction in a Dockerfile creates a new layer. OverlayFS stacks these layers, presenting them as a single unified filesystem.</p>
+
+      <div class="diagram">
+        <div style="display:inline-block; text-align:left; max-width:500px;">
+          <div style="border:1px solid var(--accent); border-radius:8px; padding:10px 20px; background:rgba(79,142,247,0.08); margin-bottom:4px; color:var(--accent);">
+            🔼 Container Layer (Read-Write) — your runtime changes
+          </div>
+          <div style="text-align:center; color:var(--text3); font-size:12px; margin:2px 0;">▼ overlaid by OverlayFS</div>
+          <div style="border:1px solid var(--border2); border-radius:8px; padding:10px 20px; background:rgba(124,106,245,0.06); margin-bottom:4px; color:var(--accent2);">
+            📦 Image Layer 3 — COPY ./wp-config.php /var/www/
+          </div>
+          <div style="border:1px solid var(--border2); border-radius:8px; padding:10px 20px; background:rgba(124,106,245,0.04); margin-bottom:4px; color:var(--text2);">
+            📦 Image Layer 2 — RUN apt-get install php-fpm
+          </div>
+          <div style="border:1px solid var(--border2); border-radius:8px; padding:10px 20px; background:rgba(124,106,245,0.02); margin-bottom:4px; color:var(--text3);">
+            📦 Image Layer 1 — FROM debian:bookworm
+          </div>
+        </div>
+        <p style="color:var(--text3); font-size:12px; margin-top:16px;">Layers below the container layer are READ-ONLY and shared between containers using the same image</p>
+      </div>
+
+      <div class="callout callout-warn">
+        <span class="callout-icon">⚠️</span>
+        <div class="callout-content">
+          <div class="callout-title">Cache Invalidation</div>
+          <p class="callout-body">When any layer changes, <strong>all subsequent layers are invalidated</strong> and must be rebuilt. Always put things that change rarely (base image, system packages) at the top, and things that change often (your app code) at the bottom. This is the single most important Dockerfile optimization.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 2: CONTAINERS VS VMS -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="containers-vs-vms">
+      <div class="section-header">
+        <span class="section-number">02</span>
+        <div class="section-icon icon-purple">📦</div>
+        <h2 class="section-title">Containers vs Virtual Machines</h2>
+      </div>
+
+      <p>This comparison is required in your README. Understand it deeply — it's one of the first things evaluators ask.</p>
+
+      <div class="card-grid">
+        <div class="card">
+          <div class="card-title"><span>🖥️</span> Virtual Machine</div>
+          <ul class="step-list">
+            <li>
+              <div class="step-content"><strong>Full OS</strong><p>Has its own kernel, drivers, init system. Boots like a real computer.</p></div>
+            </li>
+            <li>
+              <div class="step-content"><strong>Heavy</strong><p>GBs of storage, seconds/minutes to start, reserved RAM even when idle.</p></div>
+            </li>
+            <li>
+              <div class="step-content"><strong>Strong Isolation</strong><p>Hypervisor boundary. Kernel vulnerability on host doesn't directly affect guest.</p></div>
+            </li>
+            <li>
+              <div class="step-content"><strong>Run any OS</strong><p>Linux VM on Windows host, Windows VM on Linux host — possible with hypervisor.</p></div>
+            </li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>🐳</span> Container</div>
+          <ul class="step-list">
+            <li>
+              <div class="step-content"><strong>Shared kernel</strong><p>Uses host kernel via namespaces. No hypervisor overhead.</p></div>
+            </li>
+            <li>
+              <div class="step-content"><strong>Lightweight</strong><p>MBs of storage, milliseconds to start, uses memory only when processes run.</p></div>
+            </li>
+            <li>
+              <div class="step-content"><strong>Process Isolation</strong><p>Namespace boundary. A kernel exploit can escape to host.</p></div>
+            </li>
+            <li>
+              <div class="step-content"><strong>Same kernel required</strong><p>Linux containers on Linux host only. (Docker Desktop on Mac/Win uses a hidden Linux VM.)</p></div>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <table class="compare-table">
+        <thead>
+          <tr><th>Aspect</th><th>Virtual Machine</th><th>Container</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Startup time</td><td>30s – 5min</td><td>&lt; 1 second</td></tr>
+          <tr><td>Image size</td><td>1 – 50 GB</td><td>5 – 500 MB</td></tr>
+          <tr><td>Memory overhead</td><td>High (full OS)</td><td>Near zero</td></tr>
+          <tr><td>Isolation level</td><td>Hardware-level</td><td>Process-level</td></tr>
+          <tr><td>Portability</td><td>Limited (hypervisor-dependent)</td><td>Run anywhere Docker runs</td></tr>
+          <tr><td>Security surface</td><td>Smaller (separate kernel)</td><td>Larger (shared kernel)</td></tr>
+          <tr><td>Density on host</td><td>Tens of VMs</td><td>Hundreds of containers</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-success">
+        <span class="callout-icon">✅</span>
+        <div class="callout-content">
+          <div class="callout-title">Why this project uses both</div>
+          <p class="callout-body">The subject requires a <strong>VM as the host</strong>, then containers inside. This is realistic — in production, cloud VMs (EC2, GCE) run container workloads. The VM provides an isolation boundary from your actual machine; the containers provide service isolation inside the VM.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 3: DOCKER IMAGES & LAYERS -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="docker-images">
+      <div class="section-header">
+        <span class="section-number">03</span>
+        <div class="section-icon icon-teal">🏗️</div>
+        <h2 class="section-title">Docker Images & Layers</h2>
+      </div>
+
+      <p>An image is a read-only template. A container is a running instance of an image with a writable layer on top. Understanding this distinction is fundamental.</p>
+
+      <h3>Choosing a Base Image: Alpine vs Debian</h3>
+      <p>The subject allows either. Here's what matters:</p>
+
+      <table class="compare-table">
+        <thead>
+          <tr><th>Factor</th><th>Alpine Linux</th><th>Debian Bookworm</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Base size</td><td>~5 MB</td><td>~50 MB</td></tr>
+          <tr><td>C library</td><td>musl libc</td><td>glibc</td></tr>
+          <tr><td>Package manager</td><td><code>apk</code></td><td><code>apt-get</code></td></tr>
+          <tr><td>Shell</td><td><code>ash</code> (busybox)</td><td><code>bash</code></td></tr>
+          <tr><td>Compatibility</td><td>Some binaries fail (musl vs glibc)</td><td>Maximum compatibility</td></tr>
+          <tr><td>Attack surface</td><td>Minimal (less software)</td><td>Larger</td></tr>
+          <tr><td>Debug ease</td><td>Harder (fewer tools)</td><td>Easier</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-warn">
+        <span class="callout-icon">⚠️</span>
+        <div class="callout-content">
+          <div class="callout-title">The "latest" trap</div>
+          <p class="callout-body">The subject <strong>forbids <code>:latest</code></strong>. Always pin versions: <code>FROM debian:bookworm</code> or <code>FROM alpine:3.19</code>. The <code>latest</code> tag changes whenever the maintainer pushes — your build becomes non-reproducible and can break without you changing anything.</p>
+        </div>
+      </div>
+
+      <h3>How Docker Pulls and Caches Layers</h3>
+      <p>When you run <code>docker build</code>, Docker checks if each layer's hash already exists in the cache. If it does, it reuses it. Understanding this makes your builds dramatically faster.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">GOOD vs BAD Dockerfile layer ordering</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># ❌ BAD — COPY before package install invalidates cache on every code change</span>
+<span class="kw">FROM</span> debian:bookworm
+<span class="kw">COPY</span> . /app          <span class="cmt"># changes every build → invalidates everything below</span>
+<span class="kw">RUN</span> apt-get update <span class="op">&amp;&amp;</span> apt-get install -y php-fpm
+
+<span class="cmt">───────────────────────────────────</span>
+
+<span class="cmt"># ✅ GOOD — packages first (stable), code last (volatile)</span>
+<span class="kw">FROM</span> debian:bookworm
+<span class="kw">RUN</span> apt-get update <span class="op">&amp;&amp;</span> apt-get install -y php-fpm <span class="op">\</span>
+    <span class="op">&amp;&amp;</span> rm -rf /var/lib/apt/lists/*   <span class="cmt"># clean in same layer → smaller image</span>
+<span class="kw">COPY</span> conf/www.conf /etc/php/8.2/fpm/pool.d/www.conf
+<span class="kw">COPY</span> tools/entrypoint.sh /entrypoint.sh
+<span class="kw">RUN</span> chmod +x /entrypoint.sh
+<span class="kw">ENTRYPOINT</span> [<span class="str">"/entrypoint.sh"</span>]
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 4: DOCKERFILES -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="dockerfiles">
+      <div class="section-header">
+        <span class="section-number">04</span>
+        <div class="section-icon icon-yellow">📄</div>
+        <h2 class="section-title">Writing Great Dockerfiles</h2>
+      </div>
+
+      <p>Every service in Inception needs its own Dockerfile. These are the instructions — know each one deeply.</p>
+
+      <h3>Every Dockerfile Instruction Explained</h3>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <span class="c-icon">🧱</span>
+          <div class="c-title">FROM</div>
+          <p class="c-desc">Sets the base image. Every subsequent instruction builds on top of this. <code>FROM scratch</code> creates an empty image. Always pin versions: <code>FROM debian:bookworm</code></p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">⚡</span>
+          <div class="c-title">RUN</div>
+          <p class="c-desc">Executes a command during build and commits the result as a new layer. Chain with <code>&amp;&amp;</code> to minimize layers. Always clean package caches in the same RUN statement.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">📋</span>
+          <div class="c-title">COPY vs ADD</div>
+          <p class="c-desc"><code>COPY</code> is explicit — copies files/dirs from build context. <code>ADD</code> also handles URLs and tar extraction. Prefer <code>COPY</code> for transparency. <code>ADD</code> hides side effects.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🎯</span>
+          <div class="c-title">ENTRYPOINT vs CMD</div>
+          <p class="c-desc"><code>ENTRYPOINT</code> is the fixed executable. <code>CMD</code> is the default arguments. Together: <code>ENTRYPOINT ["nginx"]</code> + <code>CMD ["-g", "daemon off;"]</code>. CMD is overridable at runtime.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🔌</span>
+          <div class="c-title">EXPOSE</div>
+          <p class="c-desc">Documents which ports the container listens on. It's metadata — does NOT actually open ports. You still need <code>ports:</code> in docker-compose or <code>-p</code> in docker run.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🔧</span>
+          <div class="c-title">ENV</div>
+          <p class="c-desc">Sets environment variables available during build and at runtime. Visible via <code>docker inspect</code>. Never put secrets here — use Docker secrets or ARG at build time only.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">💊</span>
+          <div class="c-title">HEALTHCHECK</div>
+          <p class="c-desc">Tells Docker how to test if the container is healthy. <code>HEALTHCHECK --interval=30s --timeout=10s CMD curl -f http://localhost/ || exit 1</code>. Used with <code>depends_on: condition: service_healthy</code>.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">👤</span>
+          <div class="c-title">USER</div>
+          <p class="c-desc">Switches to a non-root user for subsequent instructions and at runtime. Critical for security. Create the user with RUN first: <code>RUN adduser --disabled-password appuser</code></p>
+        </div>
+      </div>
+
+      <h3>Complete Real-World MariaDB Dockerfile</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">srcs/requirements/mariadb/Dockerfile</span>
+        </div>
+        <div class="code-body">
+<span class="kw">FROM</span> debian:bookworm
+
+<span class="cmt"># Install MariaDB server, no recommended extras (smaller image)</span>
+<span class="kw">RUN</span> apt-get update <span class="op">&amp;&amp;</span> apt-get install -y \
+    mariadb-server \
+    <span class="op">&amp;&amp;</span> rm -rf /var/lib/apt/lists/*
+
+<span class="cmt"># Copy our custom configuration</span>
+<span class="kw">COPY</span> conf/50-server.cnf /etc/mysql/mariadb.conf.d/50-server.cnf
+
+<span class="cmt"># Copy initialization script</span>
+<span class="kw">COPY</span> tools/init_db.sh /init_db.sh
+<span class="kw">RUN</span> chmod +x /init_db.sh
+
+<span class="cmt"># MariaDB listens on 3306</span>
+<span class="kw">EXPOSE</span> <span class="num">3306</span>
+
+<span class="cmt"># Run as mysqld process (PID 1 — this is the server itself)</span>
+<span class="kw">ENTRYPOINT</span> [<span class="str">"/init_db.sh"</span>]
+        </div>
+      </div>
+
+      <h3>The init_db.sh Entrypoint Script</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">tools/init_db.sh — idempotent DB initialization</span>
+        </div>
+        <div class="code-body">
+<span class="cmt">#!/bin/sh</span>
+<span class="kw">set</span> -e   <span class="cmt"># exit on any error</span>
+
+<span class="cmt"># Idempotency check — don't re-initialize if DB already exists</span>
+<span class="kw">if</span> [ ! -d <span class="str">"/var/lib/mysql/${MYSQL_DATABASE}"</span> ]; then
+    <span class="cmt"># Initialize the data directory</span>
+    mysql_install_db --user=mysql --datadir=/var/lib/mysql
+
+    <span class="cmt"># Start MariaDB temporarily to run setup SQL</span>
+    mysqld --user=mysql --bootstrap &lt;&lt;<span class="op">EOF</span>
+<span class="prop">FLUSH PRIVILEGES;</span>
+
+<span class="cmt">-- Create the database</span>
+<span class="prop">CREATE DATABASE IF NOT EXISTS</span> <span class="fn">${MYSQL_DATABASE}</span>;
+
+<span class="cmt">-- Create the WordPress user (NOT root!)</span>
+<span class="prop">CREATE USER IF NOT EXISTS</span> '<span class="fn">${MYSQL_USER}</span>'@'%' IDENTIFIED BY '<span class="fn">${MYSQL_PASSWORD}</span>';
+<span class="prop">GRANT ALL PRIVILEGES ON</span> <span class="fn">${MYSQL_DATABASE}</span>.* TO '<span class="fn">${MYSQL_USER}</span>'@'%';
+
+<span class="cmt">-- Set a root password (was blank by default — security risk)</span>
+<span class="prop">ALTER USER</span> 'root'@'localhost' IDENTIFIED BY '<span class="fn">${MYSQL_ROOT_PASSWORD}</span>';
+
+<span class="prop">FLUSH PRIVILEGES;</span>
+<span class="op">EOF</span>
+<span class="kw">fi</span>
+
+<span class="cmt"># exec replaces shell with mysqld → mysqld becomes PID 1</span>
+<span class="cmt"># It now receives signals directly (SIGTERM for graceful shutdown)</span>
+<span class="kw">exec</span> mysqld --user=mysql
+        </div>
+      </div>
+
+      <div class="callout callout-info">
+        <span class="callout-icon">💡</span>
+        <div class="callout-content">
+          <div class="callout-title">Why <code>exec</code> at the end matters</div>
+          <p class="callout-body">Without <code>exec</code>, the shell script stays as PID 1 and <code>mysqld</code> runs as a child. When Docker sends <code>SIGTERM</code> to stop the container, the shell receives it — but may not forward it to mysqld, causing an unclean shutdown. With <code>exec mysqld</code>, the shell is <em>replaced</em> by mysqld, which becomes PID 1 and handles signals directly.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 5: PID 1 -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="pid1">
+      <div class="section-header">
+        <span class="section-number">05</span>
+        <div class="section-icon icon-red">⚙️</div>
+        <h2 class="section-title">PID 1, Daemons & Signal Handling</h2>
+      </div>
+
+      <p>This is explicitly called out in the subject. PID 1 is special in Linux, and getting it wrong in containers causes subtle but serious problems.</p>
+
+      <h3>Why PID 1 is Special</h3>
+
+      <div class="card-grid">
+        <div class="card">
+          <div class="card-title">Signal Handling</div>
+          <p style="font-size:14px; color:var(--text2);">On a normal Linux system, init (PID 1) handles signals and forwards them to children. If your process is PID 1 and doesn't explicitly handle <code>SIGTERM</code>, the signal is <strong>silently ignored</strong> — the container won't stop gracefully.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Zombie Reaping</div>
+          <p style="font-size:14px; color:var(--text2);">When a child process finishes, it becomes a "zombie" until its parent calls <code>wait()</code>. PID 1 is responsible for reaping orphaned zombies. Most processes don't do this — only init does. A container that spawns children can accumulate zombie processes.</p>
+        </div>
+      </div>
+
+      <h3>Forbidden Hacks vs Correct Approaches</h3>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">FORBIDDEN — These are explicitly banned by the subject</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># ❌ All of these are prohibited</span>
+<span class="kw">CMD</span> [<span class="str">"tail"</span>, <span class="str">"-f"</span>, <span class="str">"/dev/null"</span>]   <span class="cmt"># keeps container alive but does nothing useful</span>
+<span class="kw">CMD</span> [<span class="str">"sleep"</span>, <span class="str">"infinity"</span>]         <span class="cmt"># same — a hack to prevent container exit</span>
+<span class="kw">CMD</span> [<span class="str">"bash"</span>]                       <span class="cmt"># shell as PID 1, won't forward signals properly</span>
+<span class="kw">CMD</span> <span class="str">"while true; do sleep 1; done"</span>  <span class="cmt"># infinite loop — disguised hack</span>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">CORRECT — Running processes in the foreground</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># ✅ NGINX — run in foreground, becomes PID 1</span>
+<span class="kw">CMD</span> [<span class="str">"nginx"</span>, <span class="str">"-g"</span>, <span class="str">"daemon off;"</span>]
+
+<span class="cmt"># ✅ php-fpm — nodaemonize flag</span>
+<span class="kw">CMD</span> [<span class="str">"php-fpm8.2"</span>, <span class="str">"-F"</span>]    <span class="cmt"># -F = don't daemonize, run in foreground</span>
+
+<span class="cmt"># ✅ MariaDB — use exec in entrypoint script</span>
+<span class="kw">exec</span> mysqld --user=mysql  <span class="cmt"># exec replaces the shell with mysqld as PID 1</span>
+
+<span class="cmt"># ✅ Using tini as a minimal init (handles zombies + signal forwarding)</span>
+<span class="kw">FROM</span> debian:bookworm
+<span class="kw">RUN</span> apt-get update <span class="op">&amp;&amp;</span> apt-get install -y tini
+<span class="kw">ENTRYPOINT</span> [<span class="str">"/usr/bin/tini"</span>, <span class="str">"--"</span>]
+<span class="kw">CMD</span> [<span class="str">"your-app"</span>]
+        </div>
+      </div>
+
+      <h3>Daemon vs Foreground</h3>
+      <p>A <strong>daemon</strong> is a background process that detaches from the terminal (forks itself, becomes its own process group leader, closes stdin/stdout). This is perfect for long-running services on traditional Linux — but wrong for containers.</p>
+      <p>In a container, if PID 1 exits, the entire container stops. If your process daemonizes (background), PID 1 (the shell that launched it) exits → container stops. You must run services in <strong>foreground mode</strong> inside containers.</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 6: NETWORKING -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="networking">
+      <div class="section-header">
+        <span class="section-number">06</span>
+        <div class="section-icon icon-green">🌐</div>
+        <h2 class="section-title">Docker Networking</h2>
+      </div>
+
+      <p>Understanding Docker networking is essential for Inception, where containers must talk to each other but only NGINX should be reachable from outside.</p>
+
+      <h3>Network Types</h3>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <span class="c-icon">🌉</span>
+          <div class="c-title">bridge (default)</div>
+          <p class="c-desc">Creates a virtual switch (<code>docker0</code>) on the host. Containers connect to it. Docker adds iptables rules to NAT traffic out. Containers on the same bridge can talk. <strong>This is what you use.</strong></p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🏠</span>
+          <div class="c-title">host</div>
+          <p class="c-desc">Container shares the host's network stack — no isolation. Port 80 in container IS port 80 on host. <strong>Forbidden in this project.</strong> Defeats the purpose of container networking.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🔇</span>
+          <div class="c-title">none</div>
+          <p class="c-desc">No networking at all. Container has only a loopback interface. Useful for batch processing jobs that need compute but not network.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">⭐</span>
+          <div class="c-title">custom bridge</div>
+          <p class="c-desc">A user-defined bridge network. <strong>Key advantage: automatic DNS.</strong> Containers find each other by service name. The default bridge doesn't have this — you must use custom.</p>
+        </div>
+      </div>
+
+      <div class="callout callout-success">
+        <span class="callout-icon">✅</span>
+        <div class="callout-content">
+          <div class="callout-title">Docker DNS — How containers find each other</div>
+          <p class="callout-body">On a custom bridge network, Docker runs an embedded DNS server. Each container's hostname is its <strong>service name</strong> in docker-compose. So NGINX can reach WordPress at <code>wordpress:9000</code> and WordPress can reach MariaDB at <code>mariadb:3306</code> — no IP addresses needed, no manual host file editing.</p>
+        </div>
+      </div>
+
+      <h3>What Happens at the iptables Level</h3>
+      <p>When Docker creates a network and exposes port 443, it adds rules to iptables automatically:</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">iptables — what Docker manages for you</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># Docker adds a DOCKER chain to FORWARD rules</span>
+<span class="cmt"># For port 443 exposed by NGINX container:</span>
+<span class="prop">-A DOCKER</span> -d <span class="num">172.18.0.2/32</span> ! -i docker0 -o docker0 -p tcp <span class="op">\</span>
+    --dport <span class="num">443</span> -j ACCEPT
+
+<span class="cmt"># NAT rule to route incoming :443 to the NGINX container's internal IP</span>
+<span class="prop">-A DOCKER</span> ! -i docker0 -p tcp --dport <span class="num">443</span> <span class="op">\</span>
+    -j DNAT --to-destination <span class="num">172.18.0.2:443</span>
+
+<span class="cmt"># DOCKER-USER chain — add YOUR custom rules here</span>
+<span class="cmt"># (e.g., rate limiting, geo-blocking)</span>
+<span class="prop">-N DOCKER-USER</span>
+<span class="prop">-A FORWARD</span> -j DOCKER-USER
+        </div>
+      </div>
+
+      <h3>The docker-compose Network Configuration</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">docker-compose.yml — network setup</span>
+        </div>
+        <div class="code-body">
+<span class="prop">services</span><span class="punc">:</span>
+  <span class="prop">nginx</span><span class="punc">:</span>
+    <span class="prop">networks</span><span class="punc">:</span>
+      - <span class="str">inception</span>      <span class="cmt"># connected to our network</span>
+    <span class="prop">ports</span><span class="punc">:</span>
+      - <span class="str">"443:443"</span>       <span class="cmt"># ONLY nginx exposes a port to the outside</span>
+
+  <span class="prop">wordpress</span><span class="punc">:</span>
+    <span class="prop">networks</span><span class="punc">:</span>
+      - <span class="str">inception</span>      <span class="cmt"># reachable by nginx via service name, NOT from outside</span>
+    <span class="cmt"># no ports: section → not reachable from host</span>
+
+  <span class="prop">mariadb</span><span class="punc">:</span>
+    <span class="prop">networks</span><span class="punc">:</span>
+      - <span class="str">inception</span>      <span class="cmt"># only wordpress talks to mariadb</span>
+    <span class="cmt"># port 3306 NOT exposed — internal only</span>
+
+<span class="prop">networks</span><span class="punc">:</span>
+  <span class="prop">inception</span><span class="punc">:</span>
+    <span class="prop">driver</span><span class="punc">:</span> <span class="str">bridge</span>    <span class="cmt"># user-defined bridge = automatic DNS</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 7: VOLUMES -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="volumes">
+      <div class="section-header">
+        <span class="section-number">07</span>
+        <div class="section-icon icon-orange">💾</div>
+        <h2 class="section-title">Volumes & Persistent Storage</h2>
+      </div>
+
+      <p>Containers are ephemeral — when they stop, their writable layer is gone. Volumes solve this by mounting persistent storage from outside the container's filesystem.</p>
+
+      <table class="compare-table">
+        <thead>
+          <tr><th>Type</th><th>Definition</th><th>Use Case</th><th>Inception</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Named Volume</strong></td>
+            <td>Managed by Docker, stored in Docker's storage area (<code>/var/lib/docker/volumes/</code>)</td>
+            <td>Databases, persistent app data</td>
+            <td>✅ Required for WordPress DB and files</td>
+          </tr>
+          <tr>
+            <td><strong>Bind Mount</strong></td>
+            <td>Maps a specific host path directly into the container</td>
+            <td>Dev environments, config injection</td>
+            <td>❌ Forbidden for the two main volumes</td>
+          </tr>
+          <tr>
+            <td><strong>tmpfs Mount</strong></td>
+            <td>In-memory only, never written to disk</td>
+            <td>Secrets, temporary files, sensitive data</td>
+            <td>Used internally by Docker secrets</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-info">
+        <span class="callout-icon">💡</span>
+        <div class="callout-content">
+          <div class="callout-title">Why named volumes over bind mounts?</div>
+          <p class="callout-body">Named volumes are <strong>portable</strong> — they work the same on any machine running Docker, regardless of host filesystem structure. Bind mounts depend on a specific host path existing, which makes the setup non-portable and can expose host filesystem structure. Named volumes also have better performance on Docker Desktop (macOS/Windows).</p>
+        </div>
+      </div>
+
+      <h3>Volume Configuration in Inception</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">docker-compose.yml — volumes</span>
+        </div>
+        <div class="code-body">
+<span class="prop">services</span><span class="punc">:</span>
+  <span class="prop">mariadb</span><span class="punc">:</span>
+    <span class="prop">volumes</span><span class="punc">:</span>
+      <span class="cmt"># Named volume → mounted at /var/lib/mysql inside container</span>
+      - <span class="str">db-volume:/var/lib/mysql</span>
+
+  <span class="prop">wordpress</span><span class="punc">:</span>
+    <span class="prop">volumes</span><span class="punc">:</span>
+      <span class="cmt"># Same named volume shared with nginx for serving files</span>
+      - <span class="str">wp-volume:/var/www/html</span>
+
+  <span class="prop">nginx</span><span class="punc">:</span>
+    <span class="prop">volumes</span><span class="punc">:</span>
+      <span class="cmt"># Nginx reads WordPress files from the same volume</span>
+      - <span class="str">wp-volume:/var/www/html</span>
+
+<span class="cmt"># Named volumes declaration</span>
+<span class="prop">volumes</span><span class="punc">:</span>
+  <span class="prop">db-volume</span><span class="punc">:</span>
+    <span class="prop">driver</span><span class="punc">:</span> <span class="str">local</span>
+    <span class="prop">driver_opts</span><span class="punc">:</span>
+      <span class="prop">type</span><span class="punc">:</span> <span class="str">none</span>
+      <span class="prop">o</span><span class="punc">:</span> <span class="str">bind</span>
+      <span class="prop">device</span><span class="punc">:</span> <span class="str">/home/login/data/db</span>  <span class="cmt"># actual host location</span>
+  <span class="prop">wp-volume</span><span class="punc">:</span>
+    <span class="prop">driver</span><span class="punc">:</span> <span class="str">local</span>
+    <span class="prop">driver_opts</span><span class="punc">:</span>
+      <span class="prop">type</span><span class="punc">:</span> <span class="str">none</span>
+      <span class="prop">o</span><span class="punc">:</span> <span class="str">bind</span>
+      <span class="prop">device</span><span class="punc">:</span> <span class="str">/home/login/data/wp</span>   <span class="cmt"># actual host location</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 8: DOCKER COMPOSE -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="compose">
+      <div class="section-header">
+        <span class="section-number">08</span>
+        <div class="section-icon icon-pink">🎵</div>
+        <h2 class="section-title">Docker Compose — Deep Dive</h2>
+      </div>
+
+      <p>Docker Compose is the orchestration tool for your project. A single <code>docker-compose.yml</code> defines your entire infrastructure as code.</p>
+
+      <h3>Complete docker-compose.yml for Inception</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">srcs/docker-compose.yml — fully annotated</span>
+        </div>
+        <div class="code-body">
+<span class="prop">services</span><span class="punc">:</span>
+
+  <span class="cmt"># ──────────── MariaDB ────────────</span>
+  <span class="prop">mariadb</span><span class="punc">:</span>
+    <span class="prop">build</span><span class="punc">:</span> <span class="str">./requirements/mariadb</span>  <span class="cmt"># build from Dockerfile</span>
+    <span class="prop">image</span><span class="punc">:</span> <span class="str">mariadb</span>                 <span class="cmt"># name the built image</span>
+    <span class="prop">container_name</span><span class="punc">:</span> <span class="str">mariadb</span>       <span class="cmt"># container name = DNS name on network</span>
+    <span class="prop">restart</span><span class="punc">:</span> <span class="str">unless-stopped</span>       <span class="cmt"># restart on crash, not on manual stop</span>
+    <span class="prop">env_file</span><span class="punc">:</span> <span class="str">.env</span>                <span class="cmt"># load environment variables</span>
+    <span class="prop">secrets</span><span class="punc">:</span>                       <span class="cmt"># mount secrets as files</span>
+      - <span class="str">db_password</span>
+      - <span class="str">db_root_password</span>
+    <span class="prop">volumes</span><span class="punc">:</span>
+      - <span class="str">db-volume:/var/lib/mysql</span>
+    <span class="prop">networks</span><span class="punc">:</span>
+      - <span class="str">inception</span>
+    <span class="prop">healthcheck</span><span class="punc">:</span>                  <span class="cmt"># WordPress waits for this</span>
+      <span class="prop">test</span><span class="punc">:</span> [<span class="str">"CMD"</span>, <span class="str">"mysqladmin"</span>, <span class="str">"ping"</span>, <span class="str">"-h"</span>, <span class="str">"localhost"</span>]
+      <span class="prop">interval</span><span class="punc">:</span> <span class="str">10s</span>
+      <span class="prop">timeout</span><span class="punc">:</span> <span class="str">5s</span>
+      <span class="prop">retries</span><span class="punc">:</span> <span class="num">5</span>
+
+  <span class="cmt"># ──────────── WordPress ────────────</span>
+  <span class="prop">wordpress</span><span class="punc">:</span>
+    <span class="prop">build</span><span class="punc">:</span> <span class="str">./requirements/wordpress</span>
+    <span class="prop">image</span><span class="punc">:</span> <span class="str">wordpress</span>
+    <span class="prop">container_name</span><span class="punc">:</span> <span class="str">wordpress</span>
+    <span class="prop">restart</span><span class="punc">:</span> <span class="str">unless-stopped</span>
+    <span class="prop">env_file</span><span class="punc">:</span> <span class="str">.env</span>
+    <span class="prop">secrets</span><span class="punc">:</span>
+      - <span class="str">db_password</span>
+      - <span class="str">credentials</span>           <span class="cmt"># WP admin credentials</span>
+    <span class="prop">depends_on</span><span class="punc">:</span>
+      <span class="prop">mariadb</span><span class="punc">:</span>
+        <span class="prop">condition</span><span class="punc">:</span> <span class="str">service_healthy</span>  <span class="cmt"># wait for DB to be ready</span>
+    <span class="prop">volumes</span><span class="punc">:</span>
+      - <span class="str">wp-volume:/var/www/html</span>
+    <span class="prop">networks</span><span class="punc">:</span>
+      - <span class="str">inception</span>
+
+  <span class="cmt"># ──────────── NGINX ────────────</span>
+  <span class="prop">nginx</span><span class="punc">:</span>
+    <span class="prop">build</span><span class="punc">:</span> <span class="str">./requirements/nginx</span>
+    <span class="prop">image</span><span class="punc">:</span> <span class="str">nginx</span>
+    <span class="prop">container_name</span><span class="punc">:</span> <span class="str">nginx</span>
+    <span class="prop">restart</span><span class="punc">:</span> <span class="str">unless-stopped</span>
+    <span class="prop">env_file</span><span class="punc">:</span> <span class="str">.env</span>
+    <span class="prop">depends_on</span><span class="punc">:</span>
+      - <span class="str">wordpress</span>
+    <span class="prop">ports</span><span class="punc">:</span>
+      - <span class="str">"443:443"</span>             <span class="cmt"># ONLY port exposed to host</span>
+    <span class="prop">volumes</span><span class="punc">:</span>
+      - <span class="str">wp-volume:/var/www/html</span>
+    <span class="prop">networks</span><span class="punc">:</span>
+      - <span class="str">inception</span>
+
+<span class="prop">secrets</span><span class="punc">:</span>
+  <span class="prop">db_password</span><span class="punc">:</span>
+    <span class="prop">file</span><span class="punc">:</span> <span class="str">../../secrets/db_password.txt</span>
+  <span class="prop">db_root_password</span><span class="punc">:</span>
+    <span class="prop">file</span><span class="punc">:</span> <span class="str">../../secrets/db_root_password.txt</span>
+  <span class="prop">credentials</span><span class="punc">:</span>
+    <span class="prop">file</span><span class="punc">:</span> <span class="str">../../secrets/credentials.txt</span>
+
+<span class="prop">networks</span><span class="punc">:</span>
+  <span class="prop">inception</span><span class="punc">:</span>
+    <span class="prop">driver</span><span class="punc">:</span> <span class="str">bridge</span>
+
+<span class="prop">volumes</span><span class="punc">:</span>
+  <span class="prop">db-volume</span><span class="punc">:</span>
+    <span class="prop">driver</span><span class="punc">:</span> <span class="str">local</span>
+    <span class="prop">driver_opts</span><span class="punc">:</span>
+      <span class="prop">type</span><span class="punc">:</span> <span class="str">none</span>
+      <span class="prop">o</span><span class="punc">:</span> <span class="str">bind</span>
+      <span class="prop">device</span><span class="punc">:</span> <span class="str">/home/${LOGIN}/data/db</span>
+  <span class="prop">wp-volume</span><span class="punc">:</span>
+    <span class="prop">driver</span><span class="punc">:</span> <span class="str">local</span>
+    <span class="prop">driver_opts</span><span class="punc">:</span>
+      <span class="prop">type</span><span class="punc">:</span> <span class="str">none</span>
+      <span class="prop">o</span><span class="punc">:</span> <span class="str">bind</span>
+      <span class="prop">device</span><span class="punc">:</span> <span class="str">/home/${LOGIN}/data/wp</span>
+        </div>
+      </div>
+
+      <h3>Restart Policies Explained</h3>
+      <table class="compare-table">
+        <thead><tr><th>Policy</th><th>Behavior</th><th>Use When</th></tr></thead>
+        <tbody>
+          <tr><td><code>no</code></td><td>Never restart</td><td>One-off scripts, debugging</td></tr>
+          <tr><td><code>always</code></td><td>Always restart (even after <code>docker stop</code>)</td><td>Critical services in production</td></tr>
+          <tr><td><code>unless-stopped</code></td><td>Restart on crash, but NOT after manual stop</td><td>Development, this project ✅</td></tr>
+          <tr><td><code>on-failure</code></td><td>Only on non-zero exit code</td><td>Batch jobs that should retry on error</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 9: NGINX -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="nginx">
+      <div class="section-header">
+        <span class="section-number">09</span>
+        <div class="section-icon icon-green">⚡</div>
+        <h2 class="section-title">NGINX Deep Dive</h2>
+      </div>
+
+      <p>NGINX is the entry point for all traffic. It handles TLS termination and proxies PHP requests to WordPress via FastCGI. Understanding its architecture is crucial.</p>
+
+      <h3>Master/Worker Process Model</h3>
+      <p>NGINX uses an event-driven, asynchronous architecture. One <strong>master process</strong> reads config and manages <strong>worker processes</strong>. Workers handle actual connections using non-blocking I/O — a single worker can handle thousands of concurrent connections efficiently.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">nginx.conf — complete TLS + FastCGI config</span>
+        </div>
+        <div class="code-body">
+<span class="prop">user</span> www-data<span class="punc">;</span>
+<span class="prop">worker_processes</span> auto<span class="punc">;</span>     <span class="cmt"># one worker per CPU core</span>
+<span class="prop">pid</span> /run/nginx.pid<span class="punc">;</span>
+
+<span class="prop">events</span> {
+    <span class="prop">worker_connections</span> <span class="num">1024</span><span class="punc">;</span>  <span class="cmt"># max concurrent connections per worker</span>
+    <span class="prop">use</span> epoll<span class="punc">;</span>                <span class="cmt"># Linux event notification (most efficient)</span>
+}
+
+<span class="prop">http</span> {
+    <span class="cmt"># ─── TLS Server Block ───</span>
+    <span class="prop">server</span> {
+        <span class="prop">listen</span> <span class="num">443</span> ssl<span class="punc">;</span>
+        <span class="prop">server_name</span> <span class="var">$DOMAIN_NAME</span><span class="punc">;</span>
+
+        <span class="cmt"># TLS Certificate (self-signed for this project)</span>
+        <span class="prop">ssl_certificate</span>     /etc/nginx/ssl/server.crt<span class="punc">;</span>
+        <span class="prop">ssl_certificate_key</span> /etc/nginx/ssl/server.key<span class="punc">;</span>
+
+        <span class="cmt"># ONLY TLSv1.2 and TLSv1.3 — as required by subject</span>
+        <span class="prop">ssl_protocols</span> TLSv1.2 TLSv1.3<span class="punc">;</span>
+
+        <span class="cmt"># Strong cipher suites (no RC4, DES, MD5)</span>
+        <span class="prop">ssl_ciphers</span> <span class="str">'ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305'</span><span class="punc">;</span>
+        <span class="prop">ssl_prefer_server_ciphers</span> on<span class="punc">;</span>
+
+        <span class="cmt"># Session resumption — client reuses session without full handshake</span>
+        <span class="prop">ssl_session_cache</span> shared:SSL:10m<span class="punc">;</span>
+        <span class="prop">ssl_session_timeout</span> 10m<span class="punc">;</span>
+
+        <span class="prop">root</span> /var/www/html<span class="punc">;</span>
+        <span class="prop">index</span> index.php index.html<span class="punc">;</span>
+
+        <span class="cmt"># Serve files, fall back to index.php (WordPress permalinks)</span>
+        <span class="prop">location</span> / {
+            <span class="prop">try_files</span> <span class="var">$uri</span> <span class="var">$uri</span>/ /index.php?<span class="var">$args</span><span class="punc">;</span>
+        }
+
+        <span class="cmt"># PHP files — pass to php-fpm via FastCGI</span>
+        <span class="prop">location</span> ~ \.php$ {
+            <span class="prop">include</span> fastcgi_params<span class="punc">;</span>
+            <span class="cmt"># "wordpress" is the container name = DNS name</span>
+            <span class="prop">fastcgi_pass</span> wordpress:9000<span class="punc">;</span>
+            <span class="prop">fastcgi_index</span> index.php<span class="punc">;</span>
+            <span class="prop">fastcgi_param</span> SCRIPT_FILENAME <span class="var">$document_root</span><span class="var">$fastcgi_script_name</span><span class="punc">;</span>
+        }
+
+        <span class="cmt"># Security headers</span>
+        <span class="prop">add_header</span> X-Frame-Options DENY<span class="punc">;</span>
+        <span class="prop">add_header</span> X-Content-Type-Options nosniff<span class="punc">;</span>
+        <span class="prop">add_header</span> Strict-Transport-Security <span class="str">"max-age=31536000"</span><span class="punc">;</span>
+    }
+}
+        </div>
+      </div>
+
+      <h3>FastCGI — How NGINX Talks to PHP</h3>
+      <p>NGINX cannot execute PHP. When a <code>.php</code> file is requested, NGINX passes the request to <strong>php-fpm</strong> via the <strong>FastCGI</strong> protocol over a TCP connection (port 9000) or Unix socket.</p>
+
+      <div class="diagram">
+        <div style="display:flex; align-items:center; justify-content:center; gap:20px; flex-wrap:wrap;">
+          <div style="border:1px solid var(--border); border-radius:8px; padding:12px 20px; background:var(--bg3);">
+            <div style="color:var(--text3); font-size:11px; margin-bottom:6px;">CLIENT</div>
+            <div style="color:var(--text);">Browser</div>
+            <div style="color:var(--text3); font-size:11px;">HTTPS :443</div>
+          </div>
+          <div style="color:var(--accent); font-size:20px;">→</div>
+          <div style="border:1px solid var(--accent); border-radius:8px; padding:12px 20px; background:rgba(79,142,247,0.08);">
+            <div style="color:var(--text3); font-size:11px; margin-bottom:6px;">CONTAINER</div>
+            <div style="color:var(--accent);">NGINX</div>
+            <div style="color:var(--text3); font-size:11px;">TLS termination</div>
+          </div>
+          <div style="color:var(--accent2); font-size:20px;">→<br><span style="font-size:11px; color:var(--text3);">FastCGI<br>:9000</span></div>
+          <div style="border:1px solid var(--accent2); border-radius:8px; padding:12px 20px; background:rgba(124,106,245,0.08);">
+            <div style="color:var(--text3); font-size:11px; margin-bottom:6px;">CONTAINER</div>
+            <div style="color:var(--accent2);">php-fpm</div>
+            <div style="color:var(--text3); font-size:11px;">PHP execution</div>
+          </div>
+          <div style="color:var(--green); font-size:20px;">→<br><span style="font-size:11px; color:var(--text3);">MySQL<br>:3306</span></div>
+          <div style="border:1px solid var(--green); border-radius:8px; padding:12px 20px; background:rgba(80,216,144,0.08);">
+            <div style="color:var(--text3); font-size:11px; margin-bottom:6px;">CONTAINER</div>
+            <div style="color:var(--green);">MariaDB</div>
+            <div style="color:var(--text3); font-size:11px;">Data storage</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 10: WORDPRESS + PHP-FPM -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="wordpress">
+      <div class="section-header">
+        <span class="section-number">10</span>
+        <div class="section-icon icon-pink">🌀</div>
+        <h2 class="section-title">WordPress + php-fpm</h2>
+      </div>
+
+      <p>PHP-FPM (FastCGI Process Manager) is not just "PHP running". It's a dedicated process manager with pooling, that keeps PHP workers alive to avoid the overhead of spawning a new PHP process per request.</p>
+
+      <h3>php-fpm Pool Configuration</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">conf/www.conf — php-fpm pool</span>
+        </div>
+        <div class="code-body">
+[<span class="prop">www</span>]
+<span class="cmt">; The user php-fpm workers run as</span>
+<span class="prop">user</span> = www-data
+<span class="prop">group</span> = www-data
+
+<span class="cmt">; Listen on TCP — nginx connects to this</span>
+<span class="prop">listen</span> = <span class="num">9000</span>
+
+<span class="cmt">; Process manager: dynamic spawns workers based on load</span>
+<span class="prop">pm</span> = dynamic
+<span class="prop">pm.max_children</span> = <span class="num">5</span>       <span class="cmt">; max concurrent PHP processes</span>
+<span class="prop">pm.start_servers</span> = <span class="num">2</span>     <span class="cmt">; workers to start with</span>
+<span class="prop">pm.min_spare_servers</span> = <span class="num">1</span>
+<span class="prop">pm.max_spare_servers</span> = <span class="num">3</span>
+        </div>
+      </div>
+
+      <h3>WordPress Setup Script (WP-CLI)</h3>
+      <p>WP-CLI is the command-line interface for WordPress. Use it in your entrypoint to automate the entire installation — no web browser needed.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">tools/setup_wp.sh — automated WordPress install</span>
+        </div>
+        <div class="code-body">
+<span class="cmt">#!/bin/sh</span>
+<span class="kw">set</span> -e
+
+<span class="cmt"># Read secrets from files (mounted by Docker secrets)</span>
+DB_PASS=<span class="fn">$(cat /run/secrets/db_password)</span>
+WP_ADMIN_PASS=<span class="fn">$(cat /run/secrets/credentials)</span>
+
+<span class="cmt"># Wait for MariaDB to be ready (important even with healthcheck)</span>
+<span class="kw">until</span> mysqladmin ping -h <span class="str">"${MYSQL_HOST}"</span> --silent; <span class="kw">do</span>
+    echo <span class="str">"Waiting for database..."</span>
+    sleep <span class="num">1</span>
+<span class="kw">done</span>
+
+<span class="cmt"># Download WordPress core if not present (idempotency)</span>
+<span class="kw">if</span> [ ! -f /var/www/html/wp-config.php ]; <span class="kw">then</span>
+    <span class="cmt"># Download WP</span>
+    wp core download --allow-root --path=/var/www/html
+
+    <span class="cmt"># Create wp-config.php from values in environment</span>
+    wp config create \
+        --dbname=<span class="str">"${MYSQL_DATABASE}"</span> \
+        --dbuser=<span class="str">"${MYSQL_USER}"</span> \
+        --dbpass=<span class="str">"${DB_PASS}"</span> \
+        --dbhost=<span class="str">"mariadb"</span> \    <span class="cmt"># container DNS name</span>
+        --allow-root
+
+    <span class="cmt"># Install WordPress</span>
+    wp core install \
+        --url=<span class="str">"https://${DOMAIN_NAME}"</span> \
+        --title=<span class="str">"Inception"</span> \
+        --admin_user=<span class="str">"${WP_ADMIN_USER}"</span> \
+        --admin_password=<span class="str">"${WP_ADMIN_PASS}"</span> \
+        --admin_email=<span class="str">"${WP_ADMIN_EMAIL}"</span> \
+        --allow-root
+
+    <span class="cmt"># Create a second non-admin user (required by subject)</span>
+    wp user create <span class="str">"${WP_USER}"</span> <span class="str">"${WP_USER_EMAIL}"</span> \
+        --role=author \
+        --user_pass=<span class="str">"${WP_USER_PASS}"</span> \
+        --allow-root
+<span class="kw">fi</span>
+
+<span class="cmt"># exec → php-fpm becomes PID 1</span>
+<span class="kw">exec</span> php-fpm8.2 -F
+        </div>
+      </div>
+
+      <div class="callout callout-danger">
+        <span class="callout-icon">🚫</span>
+        <div class="callout-content">
+          <div class="callout-title">Admin username restriction</div>
+          <p class="callout-body">The subject explicitly forbids admin usernames containing <code>admin</code>, <code>Admin</code>, <code>administrator</code>, or <code>Administrator</code> in any form. This is a real security practice — default admin usernames are the first thing attackers try.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 11: SECRETS -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="secrets">
+      <div class="section-header">
+        <span class="section-number">11</span>
+        <div class="section-icon icon-red">🔐</div>
+        <h2 class="section-title">Secrets Management — The Right Way</h2>
+      </div>
+
+      <p>This is one of the most important concepts for DevSecOps. The subject is very explicit: credentials in your Git repo = immediate project failure.</p>
+
+      <h3>Environment Variables vs Docker Secrets</h3>
+
+      <table class="compare-table">
+        <thead><tr><th>Aspect</th><th>Environment Variables</th><th>Docker Secrets</th></tr></thead>
+        <tbody>
+          <tr><td>Storage</td><td>Container memory (env)</td><td>tmpfs (memory, never disk)</td></tr>
+          <tr><td>Visibility</td><td><code>docker inspect</code>, <code>/proc/PID/environ</code>, child processes</td><td>Only mounted at <code>/run/secrets/name</code></td></tr>
+          <tr><td>In logs</td><td>Can leak via error messages</td><td>Never exposed directly</td></tr>
+          <tr><td>At rest</td><td>Stored in container config</td><td>Encrypted in Swarm mode</td></tr>
+          <tr><td>Best for</td><td>Non-sensitive config (domain name, usernames)</td><td>Passwords, API keys, tokens, certificates</td></tr>
+        </tbody>
+      </table>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">How to read a secret inside a container</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># Docker mounts secrets as files at /run/secrets/&lt;name&gt;</span>
+<span class="cmt"># Read them in your entrypoint script:</span>
+
+<span class="cmt"># Shell script</span>
+DB_PASSWORD=<span class="fn">$(cat /run/secrets/db_password)</span>
+
+<span class="cmt"># Or in PHP (wp-config.php)</span>
+<span class="var">$db_password</span> = <span class="fn">file_get_contents</span>(<span class="str">'/run/secrets/db_password'</span>);
+<span class="fn">define</span>(<span class="str">'DB_PASSWORD'</span>, <span class="fn">trim</span>(<span class="var">$db_password</span>));
+
+<span class="cmt"># NEVER do this:</span>
+<span class="cmt"># DB_PASSWORD=mysecretpassword  ← in .env (committed to git)</span>
+<span class="cmt"># ENV DB_PASSWORD=mysecretpassword  ← in Dockerfile</span>
+        </div>
+      </div>
+
+      <h3>Proper .gitignore Setup</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">.gitignore — never commit these</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># Secrets directory — never commit</span>
+secrets/
+
+<span class="cmt"># Environment file with values — commit only the .env.example template</span>
+srcs/.env
+
+<span class="cmt"># SSL certificates and private keys</span>
+*.key
+*.crt
+*.pem
+
+<span class="cmt"># Docker volumes data</span>
+/home/*/data/
+        </div>
+      </div>
+
+      <div class="callout callout-danger">
+        <span class="callout-icon">🚨</span>
+        <div class="callout-content">
+          <div class="callout-title">Git history is permanent</div>
+          <p class="callout-body">Adding a file to .gitignore after committing it does NOT remove it from git history. If you accidentally commit a password, it must be removed from history with <code>git filter-branch</code> or BFG Repo Cleaner — and the password must be rotated immediately. Prevention is the only reliable strategy.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 12: TLS DEEP DIVE -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="tls-deep">
+      <div class="section-header">
+        <span class="section-number">12</span>
+        <div class="section-icon icon-blue">🔒</div>
+        <h2 class="section-title">TLS Deep Dive</h2>
+      </div>
+
+      <p>The subject requires TLSv1.2 or TLSv1.3 <em>only</em>. Understanding why older versions are banned and what TLS actually does makes you a much stronger engineer.</p>
+
+      <h3>The TLS Handshake (Simplified)</h3>
+      <ul class="step-list">
+        <li>
+          <div class="step-num">1</div>
+          <div class="step-content">
+            <strong>ClientHello</strong>
+            <p>Browser sends: supported TLS versions, cipher suites it supports, a random number, and extensions (SNI: which hostname it wants).</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">2</div>
+          <div class="step-content">
+            <strong>ServerHello</strong>
+            <p>Server picks the TLS version and cipher suite. Sends its certificate (public key + identity) and its own random number.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">3</div>
+          <div class="step-content">
+            <strong>Key Exchange</strong>
+            <p>Using ECDHE (Elliptic Curve Diffie-Hellman Ephemeral), both sides compute a shared secret without ever transmitting it. This gives <strong>forward secrecy</strong> — if the private key is compromised later, past sessions can't be decrypted.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">4</div>
+          <div class="step-content">
+            <strong>Finished</strong>
+            <p>Both sides derive session keys from the shared secret + random numbers. Verify with a MAC. Now all traffic is encrypted with symmetric encryption (AES-GCM).</p>
+          </div>
+        </li>
+      </ul>
+
+      <h3>Why TLS 1.0 / 1.1 are Deprecated</h3>
+      <table class="compare-table">
+        <thead><tr><th>Version</th><th>Status</th><th>Reason</th></tr></thead>
+        <tbody>
+          <tr><td>SSL 2.0/3.0</td><td style="color:var(--red)">Broken</td><td>POODLE, DROWN attacks. Never use.</td></tr>
+          <tr><td>TLS 1.0</td><td style="color:var(--red)">Deprecated (RFC 8996)</td><td>BEAST attack, weak ciphers, no forward secrecy by default</td></tr>
+          <tr><td>TLS 1.1</td><td style="color:var(--red)">Deprecated (RFC 8996)</td><td>Similar to 1.0, MD5/SHA-1 in PRF</td></tr>
+          <tr><td>TLS 1.2</td><td style="color:var(--yellow)">Acceptable</td><td>Still secure with proper cipher selection. Widely supported.</td></tr>
+          <tr><td>TLS 1.3</td><td style="color:var(--green)">Recommended</td><td>Faster handshake (1-RTT), forward secrecy mandatory, removed weak ciphers</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Generating a Self-Signed Certificate</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">Dockerfile — generate self-signed cert during build</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># In NGINX Dockerfile</span>
+<span class="kw">RUN</span> apt-get update <span class="op">&amp;&amp;</span> apt-get install -y nginx openssl <span class="op">\</span>
+    <span class="op">&amp;&amp;</span> rm -rf /var/lib/apt/lists/*
+
+<span class="cmt"># Generate private key + self-signed cert in one command</span>
+<span class="cmt"># Subject uses $DOMAIN_NAME — replace at runtime with envsubst</span>
+<span class="kw">RUN</span> mkdir -p /etc/nginx/ssl <span class="op">&amp;&amp;</span> openssl req -x509 \
+    -nodes \                     <span class="cmt"># no passphrase on key (automated)</span>
+    -days <span class="num">365</span> \                  <span class="cmt"># valid for 1 year</span>
+    -newkey rsa:<span class="num">2048</span> \           <span class="cmt"># 2048-bit RSA key</span>
+    -keyout /etc/nginx/ssl/server.key \
+    -out /etc/nginx/ssl/server.crt \
+    -subj <span class="str">"/C=MA/O=42/CN=login.42.fr"</span>
+        </div>
+      </div>
+
+      <div class="callout callout-info">
+        <span class="callout-icon">💡</span>
+        <div class="callout-content">
+          <div class="callout-title">Self-signed vs CA-signed</div>
+          <p class="callout-body">A self-signed cert is fine for this project (your browser will warn, but HTTPS works). In production, you'd use <strong>Let's Encrypt</strong> (free CA) or a commercial CA. The difference: a CA-signed cert proves identity via a trusted third party. A self-signed cert proves nothing about identity — the server could be anyone.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 13: CONTAINER SECURITY -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="security">
+      <div class="section-header">
+        <span class="section-number">13</span>
+        <div class="section-icon icon-red">🛡️</div>
+        <h2 class="section-title">Container Security</h2>
+      </div>
+
+      <p>Security is the "Sec" in DevSecOps. Understanding attack vectors and mitigations sets you apart from pure DevOps engineers.</p>
+
+      <h3>Security Checklist for Inception</h3>
+
+      <div class="security-item">
+        <span class="security-level level-critical">CRITICAL</span>
+        <div>No hardcoded credentials in Dockerfiles or committed files. Use Docker secrets + .gitignore.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-critical">CRITICAL</span>
+        <div>Use <code>:latest</code> tag is forbidden. Pin image versions for reproducible, auditable builds.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-high">HIGH</span>
+        <div>Don't run containers as root. Add <code>USER</code> instruction in Dockerfiles. WordPress should run as <code>www-data</code>.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-high">HIGH</span>
+        <div>MariaDB root user restricted to localhost. WordPress DB user only has access to the WordPress DB.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-high">HIGH</span>
+        <div>No <code>network: host</code>. Containers have minimal port exposure — only NGINX on 443.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-medium">MEDIUM</span>
+        <div>TLS 1.0/1.1 explicitly disabled. Only 1.2 and 1.3 permitted.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-medium">MEDIUM</span>
+        <div>Security headers in NGINX: HSTS, X-Frame-Options, X-Content-Type-Options.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-low">LOW</span>
+        <div>Remove package manager caches in same RUN layer — smaller attack surface, smaller image.</div>
+      </div>
+
+      <h3>Common Container Escape Vectors (Know to Defend)</h3>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <span class="c-icon">👑</span>
+          <div class="c-title">Running as root</div>
+          <p class="c-desc">If a container process runs as root and escapes the namespace (via kernel exploit), it has root on the host. Always use <code>USER</code> in Dockerfile. Root inside ≠ safe.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🔌</span>
+          <div class="c-title">Docker socket mount</div>
+          <p class="c-desc">Mounting <code>/var/run/docker.sock</code> inside a container gives that container full Docker daemon access — equivalent to root on the host. Never do this in production.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🎩</span>
+          <div class="c-title">Privileged mode</div>
+          <p class="c-desc"><code>privileged: true</code> disables almost all container isolation. The container can mount host filesystems, load kernel modules, and more. Almost never justified.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">💉</span>
+          <div class="c-title">Image supply chain</div>
+          <p class="c-desc">Pulling images from untrusted registries or using <code>:latest</code> can introduce malicious code. Always build your own images from known base images — exactly what this project enforces.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 14: ARCHITECTURE -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="architecture">
+      <div class="section-header">
+        <span class="section-number">14</span>
+        <div class="section-icon icon-teal">🏛️</div>
+        <h2 class="section-title">Full Inception Architecture</h2>
+      </div>
+
+      <p>Here is the complete picture of how all components interact in the final running system.</p>
+
+      <div class="diagram">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:12px; text-align:left; max-width:600px; margin:0 auto; line-height:1.8;">
+
+          <div style="border:2px solid var(--text3); border-radius:10px; padding:20px; margin-bottom:16px;">
+            <div style="color:var(--text3); margin-bottom:12px; font-size:11px; text-transform:uppercase; letter-spacing:2px;">VIRTUAL MACHINE (HOST)</div>
+            <div style="border:1px solid var(--border2); border-radius:8px; padding:16px;">
+              <div style="color:var(--text3); margin-bottom:12px; font-size:11px; text-transform:uppercase; letter-spacing:2px;">Docker Network: inception (bridge)</div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:16px;">
+                <div style="border:1px solid var(--green); border-radius:6px; padding:10px; background:rgba(80,216,144,0.05);">
+                  <div style="color:var(--green); font-size:11px; font-weight:bold;">NGINX</div>
+                  <div style="color:var(--text3); font-size:10px;">Port 443 (TLS)</div>
+                  <div style="color:var(--text3); font-size:10px;">→ serves static</div>
+                  <div style="color:var(--text3); font-size:10px;">→ FastCGI proxy</div>
+                </div>
+                <div style="border:1px solid var(--accent2); border-radius:6px; padding:10px; background:rgba(124,106,245,0.05);">
+                  <div style="color:var(--accent2); font-size:11px; font-weight:bold;">WordPress</div>
+                  <div style="color:var(--text3); font-size:10px;">php-fpm :9000</div>
+                  <div style="color:var(--text3); font-size:10px;">→ executes PHP</div>
+                  <div style="color:var(--text3); font-size:10px;">→ queries DB</div>
+                </div>
+                <div style="border:1px solid var(--accent3); border-radius:6px; padding:10px; background:rgba(0,212,170,0.05);">
+                  <div style="color:var(--accent3); font-size:11px; font-weight:bold;">MariaDB</div>
+                  <div style="color:var(--text3); font-size:10px;">MySQL :3306</div>
+                  <div style="color:var(--text3); font-size:10px;">→ stores data</div>
+                  <div style="color:var(--text3); font-size:10px;">internal only</div>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div style="border:1px dashed var(--border2); border-radius:6px; padding:8px; background:var(--bg3);">
+                  <div style="color:var(--accent4); font-size:11px;">📦 wp-volume</div>
+                  <div style="color:var(--text3); font-size:10px;">/home/login/data/wp</div>
+                  <div style="color:var(--text3); font-size:10px;">shared: nginx + wordpress</div>
+                </div>
+                <div style="border:1px dashed var(--border2); border-radius:6px; padding:8px; background:var(--bg3);">
+                  <div style="color:var(--accent4); font-size:11px;">📦 db-volume</div>
+                  <div style="color:var(--text3); font-size:10px;">/home/login/data/db</div>
+                  <div style="color:var(--text3); font-size:10px;">mariadb only</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="text-align:center; color:var(--text3); font-size:11px;">↑ Port 443 only ↑ — NGINX is the sole entry point</div>
+          <div style="text-align:center; color:var(--accent); font-size:13px; margin-top:4px;">🌐 Internet / Browser → login.42.fr:443</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 15: PROJECT STRUCTURE -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="structure">
+      <div class="section-header">
+        <span class="section-number">15</span>
+        <div class="section-icon icon-yellow">📁</div>
+        <h2 class="section-title">Project Structure</h2>
+      </div>
+
+      <div class="file-tree">
+<span class="ft-dir">inception/</span>
+├── <span class="ft-config">Makefile</span>                    <span class="ft-note"># build/start/stop/clean commands</span>
+├── <span class="ft-config">README.md</span>                   <span class="ft-note"># required — project description</span>
+├── <span class="ft-config">USER_DOC.md</span>                 <span class="ft-note"># user documentation</span>
+├── <span class="ft-config">DEV_DOC.md</span>                  <span class="ft-note"># developer documentation</span>
+├── <span class="ft-secret">secrets/</span>                    <span class="ft-note"># 🔴 NEVER commit — in .gitignore</span>
+│   ├── <span class="ft-secret">db_password.txt</span>
+│   ├── <span class="ft-secret">db_root_password.txt</span>
+│   └── <span class="ft-secret">credentials.txt</span>
+└── <span class="ft-dir">srcs/</span>
+    ├── <span class="ft-docker">docker-compose.yml</span>
+    ├── <span class="ft-secret">.env</span>                       <span class="ft-note"># 🔴 NEVER commit</span>
+    └── <span class="ft-dir">requirements/</span>
+        ├── <span class="ft-dir">nginx/</span>
+        │   ├── <span class="ft-docker">Dockerfile</span>
+        │   ├── <span class="ft-dir">conf/</span>
+        │   │   └── <span class="ft-config">nginx.conf</span>
+        │   └── <span class="ft-dir">tools/</span>
+        │       └── <span class="ft-config">generate_cert.sh</span>
+        ├── <span class="ft-dir">wordpress/</span>
+        │   ├── <span class="ft-docker">Dockerfile</span>
+        │   ├── <span class="ft-dir">conf/</span>
+        │   │   └── <span class="ft-config">www.conf</span>         <span class="ft-note"># php-fpm pool config</span>
+        │   └── <span class="ft-dir">tools/</span>
+        │       └── <span class="ft-config">setup_wp.sh</span>      <span class="ft-note"># WP-CLI install script</span>
+        ├── <span class="ft-dir">mariadb/</span>
+        │   ├── <span class="ft-docker">Dockerfile</span>
+        │   ├── <span class="ft-dir">conf/</span>
+        │   │   └── <span class="ft-config">50-server.cnf</span>
+        │   └── <span class="ft-dir">tools/</span>
+        │       └── <span class="ft-config">init_db.sh</span>
+        └── <span class="ft-dir">bonus/</span>               <span class="ft-note"># optional bonus services</span>
+            ├── <span class="ft-dir">redis/</span>
+            ├── <span class="ft-dir">ftp/</span>
+            ├── <span class="ft-dir">adminer/</span>
+            └── <span class="ft-dir">static-site/</span>
+      </div>
+
+      <h3>The Makefile</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">Makefile — essential targets</span>
+        </div>
+        <div class="code-body">
+<span class="prop">COMPOSE</span>  = docker compose -f srcs/docker-compose.yml
+<span class="prop">DATA_DIR</span> = /home/<span class="fn">$(shell whoami)</span>/data
+
+<span class="prop">all</span>: setup up
+
+<span class="cmt"># Create volume directories before starting</span>
+<span class="prop">setup</span>:
+	mkdir -p <span class="fn">$(DATA_DIR)</span>/db <span class="fn">$(DATA_DIR)</span>/wp
+
+<span class="cmt"># Build images and start services</span>
+<span class="prop">up</span>:
+	<span class="fn">$(COMPOSE)</span> up --build -d
+
+<span class="cmt"># Stop services</span>
+<span class="prop">down</span>:
+	<span class="fn">$(COMPOSE)</span> down
+
+<span class="cmt"># Stop + remove volumes (clean state)</span>
+<span class="prop">fclean</span>: down
+	<span class="fn">$(COMPOSE)</span> down -v
+	sudo rm -rf <span class="fn">$(DATA_DIR)</span>
+
+<span class="cmt"># Rebuild from scratch</span>
+<span class="prop">re</span>: fclean all
+
+<span class="cmt"># View logs</span>
+<span class="prop">logs</span>:
+	<span class="fn">$(COMPOSE)</span> logs -f
+
+<span class="prop">.PHONY</span>: all setup up down fclean re logs
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 16: KEY COMPARISONS (README) -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="comparisons">
+      <div class="section-header">
+        <span class="section-number">16</span>
+        <div class="section-icon icon-purple">⚖️</div>
+        <h2 class="section-title">README Required Comparisons</h2>
+      </div>
+
+      <p>The subject explicitly requires these four comparisons in your README. Here is the substance for each.</p>
+
+      <h3>1. Virtual Machines vs Docker</h3>
+      <p>VMs emulate complete hardware and run their own kernel via a hypervisor (Type 1: bare-metal like VMware ESXi; Type 2: hosted like VirtualBox). Docker containers share the host kernel and use namespaces/cgroups for isolation. VMs provide stronger isolation at the cost of much higher resource overhead. Containers are lightweight, portable, and start in milliseconds — ideal for microservices architectures.</p>
+
+      <h3>2. Secrets vs Environment Variables</h3>
+      <p>Environment variables are convenient and widely supported, but they leak through <code>docker inspect</code>, process environment (<code>/proc/PID/environ</code>), and can appear in logs. Docker secrets are mounted as <code>tmpfs</code> files at <code>/run/secrets/</code> — memory-only, never written to disk, accessible only to the specific container that's granted them. Use env vars for non-sensitive configuration; use secrets for passwords, API keys, and certificates.</p>
+
+      <h3>3. Docker Network vs Host Network</h3>
+      <p>Host network mode removes network namespace isolation — the container directly uses the host's network stack. This gives maximum performance but zero isolation: any port the container uses is exposed on the host, and the container can see all host network interfaces. Docker bridge networks create an isolated virtual network where containers communicate via Docker DNS, with controlled port exposure to the outside world. The project explicitly forbids host networking for this reason.</p>
+
+      <h3>4. Docker Volumes vs Bind Mounts</h3>
+      <p>Named volumes are managed entirely by Docker: Docker creates and manages the storage location, they work identically on any host, and they have better performance on non-Linux systems. Bind mounts map a specific absolute host path directly into the container — the host path must exist, the container sees changes to it in real time, and they're perfect for development. The subject requires named volumes (with a driver configuration that specifies the host path) rather than raw bind mounts, for portability and to practice production patterns.</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 17: BONUS -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="bonus">
+      <div class="section-header">
+        <span class="section-number">17</span>
+        <div class="section-icon icon-yellow">⭐</div>
+        <h2 class="section-title">Bonus Services — Deep Explanation</h2>
+      </div>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <span class="c-icon">⚡</span>
+          <div class="c-title">Redis Cache</div>
+          <p class="c-desc">An in-memory key-value store. WordPress uses it to cache database query results and PHP object data. Without it, every page load runs multiple SQL queries. With Redis, results are served from RAM — 10-100x faster. Uses the <code>W3 Total Cache</code> or <code>Redis Object Cache</code> WordPress plugin. Redis runs on port 6379.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">📁</span>
+          <div class="c-title">FTP Server</div>
+          <p class="c-desc">File Transfer Protocol server (vsftpd) pointing to the WordPress volume. Lets you upload/manage WP files directly without SSH. Important for security: always use FTPS (FTP over TLS) or SFTP — plain FTP sends credentials in plaintext and should never be used in production.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🌐</span>
+          <div class="c-title">Static Website</div>
+          <p class="c-desc">A container serving a pure HTML/CSS/JS site — a portfolio, resume, or showcase. Can use NGINX or Caddy inside its own container. No PHP allowed. Great for practicing container-per-service isolation. Add a new server block in NGINX or a second NGINX container on a different port.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🔧</span>
+          <div class="c-title">Adminer</div>
+          <p class="c-desc">A lightweight database management web UI (single PHP file) — an alternative to phpMyAdmin. Runs in its own container, connects to MariaDB. Access it through NGINX on a different location or port. Much smaller than phpMyAdmin (~500KB vs ~20MB) and supports multiple database engines.</p>
+        </div>
+      </div>
+
+      <h3>Redis Integration Example</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">requirements/bonus/redis/Dockerfile</span>
+        </div>
+        <div class="code-body">
+<span class="kw">FROM</span> alpine:3.19
+
+<span class="kw">RUN</span> apk add --no-cache redis
+
+<span class="cmt"># Configure Redis to accept connections from other containers</span>
+<span class="kw">RUN</span> sed -i <span class="str">"s/bind 127.0.0.1/bind 0.0.0.0/"</span> /etc/redis.conf <span class="op">\</span>
+    <span class="op">&amp;&amp;</span> sed -i <span class="str">"s/protected-mode yes/protected-mode no/"</span> /etc/redis.conf
+
+<span class="kw">EXPOSE</span> <span class="num">6379</span>
+
+<span class="cmt"># redis-server becomes PID 1 — handles signals correctly</span>
+<span class="kw">CMD</span> [<span class="str">"redis-server"</span>, <span class="str">"/etc/redis.conf"</span>]
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 18: DEVSECOPS PATH -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="devsecops">
+      <div class="section-header">
+        <span class="section-number">18</span>
+        <div class="section-icon icon-purple">🚀</div>
+        <h2 class="section-title">Your DevSecOps Career Path</h2>
+      </div>
+
+      <p>Inception is your first real step. Here is the full trajectory and what each stage builds on top of what you're learning now.</p>
+
+      <ul class="step-list">
+        <li>
+          <div class="step-num">1</div>
+          <div class="step-content">
+            <strong>Inception (Now) — Container Fundamentals</strong>
+            <p>Docker, docker-compose, Dockerfiles, networking, volumes, TLS, secrets. You're building immutable infrastructure from code. Foundation for everything else.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">2</div>
+          <div class="step-content">
+            <strong>Kubernetes — Container Orchestration</strong>
+            <p>Docker compose for one machine. Kubernetes for hundreds. Learn Pods, Deployments, Services, ConfigMaps, Secrets, Ingress, PersistentVolumes — the same concepts, scaled up. K8s is the industry standard.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">3</div>
+          <div class="step-content">
+            <strong>CI/CD — Automation</strong>
+            <p>GitHub Actions, GitLab CI, or Jenkins. Automate: test → lint → build image → push to registry → deploy to K8s. Every code push triggers the pipeline. This is how teams ship safely at speed.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">4</div>
+          <div class="step-content">
+            <strong>Infrastructure as Code — Terraform + Ansible</strong>
+            <p>Terraform provisions cloud infrastructure (VMs, networks, databases on AWS/GCP/Azure). Ansible configures them. Nothing manually clicked in a UI — everything in version control.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">5</div>
+          <div class="step-content">
+            <strong>Observability — Prometheus + Grafana + ELK</strong>
+            <p>Metrics (Prometheus scrapes, Grafana visualizes), logs (Elasticsearch, Logstash, Kibana), traces (Jaeger). You can't secure or operate what you can't observe. Build dashboards and alerts before incidents happen.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">6</div>
+          <div class="step-content">
+            <strong>Security Engineering — SAST, DAST, Supply Chain</strong>
+            <p>Trivy/Grype for image scanning. OWASP ZAP for web app testing. Sigstore/cosign for image signing. Vault for secrets. Security becomes code-reviewable, automated, and continuous — not a one-time audit.</p>
+          </div>
+        </li>
+      </ul>
+
+      <div class="callout callout-success">
+        <span class="callout-icon">🎯</span>
+        <div class="callout-content">
+          <div class="callout-title">The mindset that makes great DevSecOps engineers</div>
+          <p class="callout-body">Every tool you touch — Docker, NGINX, MariaDB — ask: <strong>How does this actually work?</strong> What happens at the kernel level? What are the failure modes? What's the attack surface? Where does data flow? The engineers who understand deeply are the ones who design secure, reliable systems — and who can debug them when they break at 3am in production.</p>
+        </div>
+      </div>
+
+      <h3>Commands You Should Master</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">Essential Docker debugging commands</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># Build and start everything</span>
+make all
+
+<span class="cmt"># Watch live logs from all services</span>
+docker compose -f srcs/docker-compose.yml logs -f
+
+<span class="cmt"># Inspect a running container (see env vars, mounts, network)</span>
+docker inspect mariadb
+
+<span class="cmt"># Shell into a running container to debug</span>
+docker exec -it wordpress sh
+
+<span class="cmt"># Check what's listening on which ports</span>
+docker compose -f srcs/docker-compose.yml ps
+
+<span class="cmt"># See all images and their sizes</span>
+docker images
+
+<span class="cmt"># Watch container resource usage in real time</span>
+docker stats
+
+<span class="cmt"># Check container health status</span>
+docker inspect --format='{{.State.Health.Status}}' mariadb
+
+<span class="cmt"># Test TLS certificate info</span>
+openssl s_client -connect login.42.fr:443 -brief
+
+<span class="cmt"># Scan image for CVEs (install trivy)</span>
+trivy image wordpress:latest
+
+<span class="cmt"># See iptables rules Docker added</span>
+sudo iptables -L DOCKER -n -v
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 19: MARIADB DEEP -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="mariadb">
+      <div class="section-header">
+        <span class="section-number">19</span>
+        <div class="section-icon icon-teal">🗄️</div>
+        <h2 class="section-title">MariaDB Deep Dive</h2>
+      </div>
+
+      <p>MariaDB is a community-maintained fork of MySQL, created when Oracle acquired MySQL in 2010. For this project it stores all WordPress data — posts, users, settings, comments, everything.</p>
+
+      <h3>How a MySQL Database Works Internally</h3>
+      <p>MariaDB uses the <strong>InnoDB</strong> storage engine by default. InnoDB is a transactional engine — it guarantees <strong>ACID</strong> properties:</p>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <span class="c-icon">⚛️</span>
+          <div class="c-title">Atomicity</div>
+          <p class="c-desc">A transaction either fully commits or fully rolls back. No partial writes. If WordPress is mid-save when the container crashes, the DB won't be corrupted.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🔗</span>
+          <div class="c-title">Consistency</div>
+          <p class="c-desc">The database always moves from one valid state to another. Foreign key constraints, unique constraints — all enforced on every write.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">🏝️</span>
+          <div class="c-title">Isolation</div>
+          <p class="c-desc">Concurrent transactions don't see each other's uncommitted changes. Default: Repeatable Read. Prevents dirty reads and phantom reads.</p>
+        </div>
+        <div class="concept-card">
+          <span class="c-icon">💾</span>
+          <div class="c-title">Durability</div>
+          <p class="c-desc">Once committed, data survives crashes. InnoDB writes to the redo log before writing to the actual data file — called Write-Ahead Logging (WAL).</p>
+        </div>
+      </div>
+
+      <h3>The MariaDB Data Directory</h3>
+      <p>Everything MariaDB needs lives in <code>/var/lib/mysql</code> — this is exactly what your named volume persists. Understanding what's in there:</p>
+
+      <div class="file-tree">
+<span class="ft-dir">/var/lib/mysql/</span>             <span class="ft-note"># ← your db-volume mounts here</span>
+├── <span class="ft-config">ibdata1</span>                    <span class="ft-note"># shared tablespace (InnoDB metadata)</span>
+├── <span class="ft-config">ib_logfile0</span>                <span class="ft-note"># redo log file 0 (WAL — crash recovery)</span>
+├── <span class="ft-config">ib_logfile1</span>                <span class="ft-note"># redo log file 1</span>
+├── <span class="ft-config">aria_log.00000001</span>          <span class="ft-note"># Aria engine log (MariaDB-specific)</span>
+├── <span class="ft-dir">mysql/</span>                     <span class="ft-note"># system database (users, privileges)</span>
+│   ├── <span class="ft-file">user.MYD</span>               <span class="ft-note"># user accounts data</span>
+│   └── <span class="ft-file">user.MYI</span>               <span class="ft-note"># user accounts index</span>
+└── <span class="ft-dir">wordpress/</span>                 <span class="ft-note"># your WordPress database</span>
+    ├── <span class="ft-file">wp_posts.ibd</span>           <span class="ft-note"># posts table</span>
+    ├── <span class="ft-file">wp_users.ibd</span>           <span class="ft-note"># users table</span>
+    └── <span class="ft-file">wp_options.ibd</span>         <span class="ft-note"># settings table</span>
+      </div>
+
+      <h3>MariaDB Configuration</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">conf/50-server.cnf — custom MariaDB config</span>
+        </div>
+        <div class="code-body">
+[<span class="prop">mysqld</span>]
+<span class="cmt"># Listen on all interfaces (needed for container networking)</span>
+<span class="prop">bind-address</span>    = 0.0.0.0
+
+<span class="cmt"># Standard MySQL port</span>
+<span class="prop">port</span>            = <span class="num">3306</span>
+
+<span class="cmt"># Data directory — matches our volume mount</span>
+<span class="prop">datadir</span>         = /var/lib/mysql
+
+<span class="cmt"># Socket file path</span>
+<span class="prop">socket</span>          = /run/mysqld/mysqld.sock
+
+<span class="cmt"># Default character set — important for emoji support in posts</span>
+<span class="prop">character-set-server</span>  = utf8mb4
+<span class="prop">collation-server</span>      = utf8mb4_unicode_ci
+
+<span class="cmt"># InnoDB settings</span>
+<span class="prop">innodb_buffer_pool_size</span> = 64M   <span class="cmt"># cache frequently used data in RAM</span>
+<span class="prop">innodb_file_per_table</span>   = ON    <span class="cmt"># each table has its own .ibd file</span>
+
+<span class="cmt"># Don't resolve hostnames (faster connections, avoids DNS issues)</span>
+<span class="prop">skip-name-resolve</span>
+
+[<span class="prop">client</span>]
+<span class="prop">default-character-set</span> = utf8mb4
+        </div>
+      </div>
+
+      <h3>User Privilege Model — Principle of Least Privilege</h3>
+      <p>The subject requires two WordPress DB users: a regular user and root. Understanding MySQL privileges deeply:</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">SQL — correct privilege setup</span>
+        </div>
+        <div class="code-body">
+<span class="cmt">-- WordPress user: only needs CRUD on its own database</span>
+<span class="kw">GRANT</span> SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, INDEX, ALTER
+    <span class="kw">ON</span> wordpress.* <span class="kw">TO</span> <span class="str">'wpuser'</span>@<span class="str">'%'</span>;
+
+<span class="cmt">-- Why NOT GRANT ALL PRIVILEGES?</span>
+<span class="cmt">-- GRANT ALL includes: GRANT OPTION (can grant to others),</span>
+<span class="cmt">-- FILE (read host files!), SUPER (bypass limits), PROCESS (see all queries)</span>
+<span class="cmt">-- Giving WordPress SUPER = huge security hole</span>
+
+<span class="cmt">-- Root user: restrict to localhost only</span>
+<span class="cmt">-- (it already can't connect from another container — good)</span>
+<span class="kw">ALTER USER</span> <span class="str">'root'</span>@<span class="str">'localhost'</span> <span class="kw">IDENTIFIED BY</span> <span class="str">'$(cat /run/secrets/db_root_password)'</span>;
+
+<span class="cmt">-- Verify what a user can do</span>
+<span class="kw">SHOW GRANTS FOR</span> <span class="str">'wpuser'</span>@<span class="str">'%'</span>;
+        </div>
+      </div>
+
+      <h3>Useful MariaDB Debugging Commands</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">bash — inside the mariadb container</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># Shell into the container</span>
+docker exec -it mariadb sh
+
+<span class="cmt"># Connect to MySQL as root</span>
+mysql -u root -p
+
+<span class="cmt"># Check which databases exist</span>
+<span class="kw">SHOW DATABASES;</span>
+
+<span class="cmt"># Use the WordPress database</span>
+<span class="kw">USE</span> wordpress;
+
+<span class="cmt"># List all tables</span>
+<span class="kw">SHOW TABLES;</span>
+
+<span class="cmt"># Check users and their hosts</span>
+<span class="kw">SELECT</span> user, host, authentication_string <span class="kw">FROM</span> mysql.user;
+
+<span class="cmt"># Check WordPress users table</span>
+<span class="kw">SELECT</span> user_login, user_email, user_registered <span class="kw">FROM</span> wp_users;
+
+<span class="cmt"># Backup database</span>
+mysqldump -u root -p wordpress &gt; /tmp/wp_backup.sql
+
+<span class="cmt"># Check if MariaDB is reachable from host</span>
+docker exec mariadb mysqladmin ping -h localhost
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 20: ENV FILE REFERENCE -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="env-reference">
+      <div class="section-header">
+        <span class="section-number">20</span>
+        <div class="section-icon icon-yellow">🔧</div>
+        <h2 class="section-title">Complete .env File Reference</h2>
+      </div>
+
+      <p>The <code>.env</code> file is loaded by Docker Compose automatically when it's in the same directory as <code>docker-compose.yml</code>. It provides <strong>non-sensitive</strong> configuration. Sensitive values belong in secrets files.</p>
+
+      <div class="callout callout-danger">
+        <span class="callout-icon">🚨</span>
+        <div class="callout-content">
+          <div class="callout-title">Never commit .env to git</div>
+          <p class="callout-body">Add <code>srcs/.env</code> to your <code>.gitignore</code>. Commit a <code>.env.example</code> template with placeholder values so collaborators know what variables are needed — but never the real values.</p>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">srcs/.env.example — template to commit (no real values)</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># ── Domain ──────────────────────────────────</span>
+<span class="prop">DOMAIN_NAME</span>=login.42.fr          <span class="cmt"># replace "login" with your 42 login</span>
+<span class="prop">LOGIN</span>=login                       <span class="cmt"># your 42 login (used in volume paths)</span>
+
+<span class="cmt"># ── MariaDB ──────────────────────────────────</span>
+<span class="prop">MYSQL_DATABASE</span>=wordpress          <span class="cmt"># name of the WordPress database</span>
+<span class="prop">MYSQL_USER</span>=wpuser                 <span class="cmt"># DB user for WordPress (not root)</span>
+<span class="prop">MYSQL_HOST</span>=mariadb                <span class="cmt"># container DNS name</span>
+<span class="cmt"># MYSQL_PASSWORD and MYSQL_ROOT_PASSWORD → secrets files</span>
+
+<span class="cmt"># ── WordPress ────────────────────────────────</span>
+<span class="prop">WP_ADMIN_USER</span>=myadmin             <span class="cmt"># ⚠ must NOT contain "admin"</span>
+<span class="prop">WP_ADMIN_EMAIL</span>=admin@login.42.fr
+<span class="prop">WP_USER</span>=myeditor                  <span class="cmt"># second non-admin user</span>
+<span class="prop">WP_USER_EMAIL</span>=editor@login.42.fr
+<span class="cmt"># WP_ADMIN_PASS and WP_USER_PASS → secrets files</span>
+        </div>
+      </div>
+
+      <h3>How Docker Compose Resolves Variables</h3>
+      <p>Variable precedence (highest wins): shell environment → <code>environment:</code> key in compose file → <code>.env</code> file. This means you can override any <code>.env</code> value by setting a shell variable before running <code>docker compose up</code>.</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">How variables flow from .env into containers</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># .env file</span>
+<span class="prop">MYSQL_DATABASE</span>=wordpress
+
+<span class="cmt"># docker-compose.yml — pass it to the container</span>
+<span class="prop">services</span><span class="punc">:</span>
+  <span class="prop">mariadb</span><span class="punc">:</span>
+    <span class="prop">env_file</span><span class="punc">:</span> <span class="str">.env</span>           <span class="cmt"># ← injects ALL .env vars into container</span>
+    <span class="cmt"># OR selectively:</span>
+    <span class="prop">environment</span><span class="punc">:</span>
+      - <span class="prop">MYSQL_DATABASE</span>       <span class="cmt"># picks up from .env automatically</span>
+      - <span class="prop">MYSQL_USER</span>
+
+<span class="cmt"># Inside the container — available as normal env var</span>
+echo $MYSQL_DATABASE   <span class="cmt"># → wordpress</span>
+
+<span class="cmt"># Or in your entrypoint script</span>
+<span class="fn">mysqladmin</span> -u root create <span class="str">"${MYSQL_DATABASE}"</span>
+        </div>
+      </div>
+
+      <h3>Domain Configuration — /etc/hosts</h3>
+      <p>Since <code>login.42.fr</code> is not a real domain, you must add it to the VM's <code>/etc/hosts</code> file so the browser knows where to find it:</p>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">/etc/hosts — add to VM</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># Add this line (replace login and IP with your values)</span>
+<span class="num">127.0.0.1</span>   login.42.fr
+
+<span class="cmt"># Then test TLS connection</span>
+curl -k https://login.42.fr      <span class="cmt"># -k skips cert verification (self-signed)</span>
+openssl s_client -connect login.42.fr:<span class="num">443</span>  <span class="cmt"># inspect TLS handshake</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 21: HEALTHCHECKS & DEPENDS_ON -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="healthchecks">
+      <div class="section-header">
+        <span class="section-number">21</span>
+        <div class="section-icon icon-green">💊</div>
+        <h2 class="section-title">Healthchecks & Service Dependencies</h2>
+      </div>
+
+      <p>One of the most common bugs in Inception: WordPress tries to connect to MariaDB before MariaDB is ready to accept connections. <code>depends_on</code> alone doesn't solve this — it only waits for the container to <em>start</em>, not for the service inside to be <em>ready</em>.</p>
+
+      <h3>The Problem: Race Condition</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">Timeline without healthchecks — race condition</span>
+        </div>
+        <div class="code-body">
+<span class="cmt">t=0s   MariaDB container starts</span>
+<span class="cmt">t=0s   WordPress container starts (depends_on: mariadb → only checks container started)</span>
+<span class="cmt">t=1s   WordPress tries to connect to mariadb:3306 → CONNECTION REFUSED</span>
+<span class="cmt">t=3s   MariaDB finishes initializing, starts listening on :3306</span>
+<span class="cmt">t=3s   WordPress has already failed and crashed</span>
+<span class="cmt">t=3s   Docker restarts WordPress... maybe now it works</span>
+<span class="cmt">       → flaky, race-condition startup. Not professional.</span>
+        </div>
+      </div>
+
+      <h3>The Solution: Healthcheck + depends_on condition</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">docker-compose.yml — proper startup ordering</span>
+        </div>
+        <div class="code-body">
+<span class="prop">services</span><span class="punc">:</span>
+  <span class="prop">mariadb</span><span class="punc">:</span>
+    <span class="prop">healthcheck</span><span class="punc">:</span>
+      <span class="cmt"># Command must exit 0 = healthy, non-zero = unhealthy</span>
+      <span class="prop">test</span><span class="punc">:</span> [<span class="str">"CMD"</span>, <span class="str">"mysqladmin"</span>, <span class="str">"ping"</span>, <span class="str">"-h"</span>, <span class="str">"localhost"</span>, <span class="str">"--silent"</span>]
+      <span class="prop">interval</span><span class="punc">:</span> <span class="str">5s</span>     <span class="cmt"># check every 5 seconds</span>
+      <span class="prop">timeout</span><span class="punc">:</span> <span class="str">3s</span>      <span class="cmt"># fail if no response in 3s</span>
+      <span class="prop">retries</span><span class="punc">:</span> <span class="num">10</span>      <span class="cmt"># mark unhealthy after 10 failures</span>
+      <span class="prop">start_period</span><span class="punc">:</span> <span class="str">10s</span> <span class="cmt"># grace period at startup before counting failures</span>
+
+  <span class="prop">wordpress</span><span class="punc">:</span>
+    <span class="prop">depends_on</span><span class="punc">:</span>
+      <span class="prop">mariadb</span><span class="punc">:</span>
+        <span class="prop">condition</span><span class="punc">:</span> <span class="str">service_healthy</span>  <span class="cmt"># ← waits until healthcheck passes!</span>
+        <span class="cmt"># Docker will not start wordpress until mariadb is HEALTHY</span>
+        </div>
+      </div>
+
+      <h3>Healthcheck in Dockerfile</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">Dockerfile HEALTHCHECK instruction</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># Alternative: define in Dockerfile (compose healthcheck overrides this)</span>
+<span class="kw">HEALTHCHECK</span> --interval=<span class="num">5s</span> --timeout=<span class="num">3s</span> --retries=<span class="num">10</span> \
+    <span class="kw">CMD</span> mysqladmin ping -h localhost --silent || exit 1
+
+<span class="cmt"># For NGINX — check if it's serving responses</span>
+<span class="kw">HEALTHCHECK</span> --interval=<span class="num">10s</span> --timeout=<span class="num">5s</span> --retries=<span class="num">3</span> \
+    <span class="kw">CMD</span> curl -fsk https://localhost/ || exit 1
+
+<span class="cmt"># For php-fpm — check if the process manager is running</span>
+<span class="kw">HEALTHCHECK</span> --interval=<span class="num">5s</span> --timeout=<span class="num">3s</span> \
+    <span class="kw">CMD</span> php-fpm8.2 -t || exit 1
+
+<span class="cmt"># Check health status from host</span>
+docker inspect --format=<span class="str">'{{.State.Health.Status}}'</span> mariadb
+<span class="cmt"># → healthy / unhealthy / starting</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 22: EVALUATION Q&A -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="evaluation">
+      <div class="section-header">
+        <span class="section-number">22</span>
+        <div class="section-icon icon-orange">🎓</div>
+        <h2 class="section-title">Evaluation — Questions & Deep Answers</h2>
+      </div>
+
+      <p>These are the questions evaluators most commonly ask. Knowing the answer is not enough — you must be able to <strong>explain the reason behind each technical choice</strong>.</p>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: What is a Docker container? How is it different from a process?</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;">A container is a <strong>process (or group of processes) running in a set of Linux namespaces with cgroup resource limits applied</strong>. Unlike a normal process, a containerized process believes it is the only thing running on the system — it has its own PID space, network stack, filesystem mount points, and hostname. The key difference: isolation. A regular process shares everything with the host; a container sees only what its namespaces expose.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: Why can't we use pre-built images from Docker Hub?</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;">The subject forbids pulling ready-made images (except Alpine/Debian) for educational and security reasons. Pre-built images are black boxes — you don't know exactly what's inside, they may contain vulnerabilities, unnecessary packages, or insecure defaults. Building your own Dockerfiles forces you to understand every component, practice the principle of minimal attack surface, and produce auditable, reproducible images.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: What is PID 1 and why does it matter?</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;">PID 1 is the first process in a Linux system (normally <code>init</code>). It has two special responsibilities: <strong>signal handling</strong> (forwarding SIGTERM, SIGINT to children) and <strong>zombie reaping</strong> (calling <code>wait()</code> on orphaned child processes). In containers, whatever runs as PID 1 inherits these duties. If a shell script is PID 1, it won't forward SIGTERM to your service — so <code>docker stop</code> waits 10 seconds then sends SIGKILL, causing an unclean shutdown. The fix: use <code>exec</code> in your entrypoint to replace the shell with your service.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: Why is NGINX the only entry point? Why not expose MariaDB or WordPress ports?</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;">Defense in depth. NGINX acts as a <strong>reverse proxy and TLS terminator</strong> — it handles encryption and proxies to internal services. MariaDB listening on a public port would expose it to brute-force attacks on port 3306. WordPress/php-fpm on port 9000 would expose raw PHP execution without TLS. By routing all traffic through NGINX on port 443 only, we have a single controlled entry point where we enforce TLS, can add rate limiting, and log all requests. Internal services communicate only on the private Docker network.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: Explain the difference between ENTRYPOINT and CMD.</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;"><code>ENTRYPOINT</code> defines the fixed executable — it cannot be overridden at runtime without the <code>--entrypoint</code> flag. <code>CMD</code> provides default arguments to the entrypoint — it IS overridable by arguments to <code>docker run</code>. Together: <code>ENTRYPOINT ["nginx"]</code> + <code>CMD ["-g", "daemon off;"]</code> means you can do <code>docker run myimage -g "daemon off; worker_processes 2;"</code> to override CMD. The exec form (<code>["cmd", "arg"]</code>) is preferred over shell form (<code>"cmd arg"</code>) because exec form doesn't spawn a shell, so the process runs directly as PID 1.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: How does NGINX communicate with WordPress?</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;">Via the <strong>FastCGI protocol</strong> over TCP port 9000. When NGINX receives a request for a <code>.php</code> file, it creates a FastCGI request containing: the script path, query string, HTTP headers, and request body. It sends this to php-fpm (in the WordPress container) at <code>wordpress:9000</code>. php-fpm executes the PHP script, generates HTML output, and sends it back to NGINX, which forwards it to the client. NGINX serves static files (images, CSS, JS) directly from the shared volume without involving php-fpm.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: Why are Docker secrets better than environment variables for passwords?</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;">Environment variables are stored in the container's configuration and visible to anyone with Docker access via <code>docker inspect</code>, to any child process via <code>/proc/PID/environ</code>, and can appear in log output. Docker secrets are mounted as <strong>tmpfs files</strong> at <code>/run/secrets/</code> — they exist only in memory, are never written to disk, and are accessible only to the specific service declared in the compose file. In Docker Swarm, secrets are encrypted at rest and in transit. The read pattern (<code>cat /run/secrets/name</code>) also makes it obvious that a secret is being read.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: What is TLSv1.3 and why is 1.0/1.1 banned?</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;">TLS 1.3 is the current standard (RFC 8446, 2018). Key improvements over 1.2: the handshake takes <strong>1 RTT</strong> instead of 2 (faster), <strong>forward secrecy is mandatory</strong> (ephemeral key exchange always), weak cipher suites (RSA key exchange, RC4, DES, SHA-1 in PRF) were removed, and 0-RTT resumption was added. TLS 1.0 and 1.1 were deprecated by RFC 8996 in 2021 because they support weak ciphers, don't guarantee forward secrecy, and are vulnerable to attacks like BEAST. All major browsers removed support for them.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: What does <code>restart: unless-stopped</code> mean exactly?</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;"><code>unless-stopped</code> means: restart the container automatically if it exits for any reason (crash, OOM kill, non-zero exit code) — EXCEPT if it was explicitly stopped with <code>docker stop</code> or <code>docker compose down</code>. This is the right policy for development: you can stop containers manually without them restarting, but they auto-recover from crashes. In production you might use <code>always</code> to restart even after a manual stop on reboot.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title" style="color:var(--accent);">Q: Walk me through what happens when a user visits login.42.fr in a browser.</div>
+        <p style="font-size:14px; color:var(--text2); margin:0;">1. Browser resolves <code>login.42.fr</code> → <code>/etc/hosts</code> returns <code>127.0.0.1</code>. 2. Browser connects to <code>127.0.0.1:443</code>. 3. VM's iptables (managed by Docker) forwards this to the NGINX container on port 443. 4. NGINX performs TLS handshake — sends its certificate, negotiates TLS 1.3, establishes encrypted session. 5. Browser sends HTTP request over TLS. 6. NGINX checks the request: if it's a static file (.css, .jpg), it reads from the shared wp-volume and responds directly. 7. If it's a .php file, NGINX creates a FastCGI request and sends it to <code>wordpress:9000</code> (Docker DNS resolves to the WordPress container's IP). 8. php-fpm executes the PHP file, which queries MariaDB at <code>mariadb:3306</code> for posts/settings. 9. MariaDB returns data, PHP builds HTML, sends to NGINX. 10. NGINX sends the response to the browser over TLS.</p>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 23: COMMON MISTAKES -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="mistakes">
+      <div class="section-header">
+        <span class="section-number">23</span>
+        <div class="section-icon icon-red">⚠️</div>
+        <h2 class="section-title">Common Mistakes & How to Fix Them</h2>
+      </div>
+
+      <div class="security-item">
+        <span class="security-level level-critical">BUG</span>
+        <div><strong>WordPress can't connect to database</strong> — Check: is <code>DB_HOST</code> set to <code>mariadb</code> (container name)? Does the WordPress container start before MariaDB is healthy? Add <code>depends_on: mariadb: condition: service_healthy</code>.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-critical">BUG</span>
+        <div><strong>Container exits immediately</strong> — Your service is daemonizing. Check: NGINX needs <code>daemon off;</code> in nginx.conf and <code>CMD ["nginx", "-g", "daemon off;"]</code>. php-fpm needs <code>-F</code> flag. MariaDB entrypoint needs <code>exec mysqld</code>.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-high">BUG</span>
+        <div><strong>Volume data directory doesn't exist</strong> — The <code>driver_opts.device</code> path must exist before <code>docker compose up</code>. Your Makefile's <code>setup</code> target must run <code>mkdir -p /home/login/data/db /home/login/data/wp</code> first.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-high">BUG</span>
+        <div><strong>NGINX 502 Bad Gateway</strong> — php-fpm isn't running or NGINX can't reach it. Check: <code>fastcgi_pass wordpress:9000</code> — is the service name correct? Is php-fpm listening on <code>0.0.0.0:9000</code> not just <code>127.0.0.1:9000</code>? Check <code>listen = 9000</code> in www.conf.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-high">BUG</span>
+        <div><strong>TLS handshake error</strong> — Certificate doesn't match domain name. The <code>-subj "/CN=login.42.fr"</code> in your openssl command must match your <code>server_name</code> in nginx.conf and your <code>DOMAIN_NAME</code> env var.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-medium">BUG</span>
+        <div><strong>WordPress installed but no CSS/styling</strong> — The <code>siteurl</code> in wp_options is wrong. Run: <code>docker exec wordpress wp option get siteurl --allow-root</code>. It must be <code>https://login.42.fr</code>, not http or localhost.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-medium">BUG</span>
+        <div><strong>docker compose up fails on re-run with existing volumes</strong> — Your init script re-creates the database. Add idempotency: <code>if [ ! -d "/var/lib/mysql/${MYSQL_DATABASE}" ]; then ... fi</code> before DB initialization.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-medium">BUG</span>
+        <div><strong>Permission denied on volume files</strong> — The user inside the container (www-data, UID 33) may not match the UID of files on the host volume. Fix in entrypoint: <code>chown -R www-data:www-data /var/www/html</code>.</div>
+      </div>
+      <div class="security-item">
+        <span class="security-level level-low">BUG</span>
+        <div><strong>Secrets files not found</strong> — Check paths in docker-compose.yml secrets section. Paths are relative to the docker-compose.yml file location. Use <code>docker exec mycontainer ls /run/secrets/</code> to verify they're mounted.</div>
+      </div>
+
+      <h3>Debug Workflow</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">Systematic debugging approach</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># Step 1: Build fresh (no cache)</span>
+docker compose -f srcs/docker-compose.yml build --no-cache
+
+<span class="cmt"># Step 2: Start in foreground to see all logs live</span>
+docker compose -f srcs/docker-compose.yml up
+
+<span class="cmt"># Step 3: If a container crashes, check its logs</span>
+docker compose -f srcs/docker-compose.yml logs mariadb
+docker compose -f srcs/docker-compose.yml logs wordpress
+docker compose -f srcs/docker-compose.yml logs nginx
+
+<span class="cmt"># Step 4: Shell into a running container to investigate</span>
+docker exec -it mariadb sh
+docker exec -it wordpress sh -c "ps aux"    <span class="cmt"># check processes</span>
+docker exec -it nginx sh -c "nginx -t"      <span class="cmt"># test nginx config syntax</span>
+
+<span class="cmt"># Step 5: Check container health and resource usage</span>
+docker ps -a                                 <span class="cmt"># see all containers + status</span>
+docker stats --no-stream                     <span class="cmt"># resource usage snapshot</span>
+docker inspect mariadb | grep -A5 Health    <span class="cmt"># healthcheck details</span>
+
+<span class="cmt"># Step 6: Test connectivity between containers</span>
+docker exec wordpress ping mariadb -c3        <span class="cmt"># DNS + network</span>
+docker exec wordpress nc -zv mariadb 3306     <span class="cmt"># port reachability</span>
+docker exec nginx nc -zv wordpress 9000       <span class="cmt"># FastCGI port</span>
+
+<span class="cmt"># Step 7: Test TLS from outside</span>
+curl -vk https://login.42.fr                  <span class="cmt"># verbose HTTPS test</span>
+openssl s_client -connect login.42.fr:443 -tls1_3  <span class="cmt"># verify TLS 1.3 works</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!-- SECTION 24: QUICK REFERENCE CHEATSHEET -->
+    <!-- ═══════════════════════════════════════════ -->
+    <div class="section" id="cheatsheet">
+      <div class="section-header">
+        <span class="section-number">24</span>
+        <div class="section-icon icon-blue">⚡</div>
+        <h2 class="section-title">Quick Reference Cheatsheet</h2>
+      </div>
+
+      <h3>Docker Commands</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">docker — essential commands</span>
+        </div>
+        <div class="code-body">
+<span class="cmt">── Images ───────────────────────────────────────</span>
+docker build -t myimage .              <span class="cmt"># build image from Dockerfile in current dir</span>
+docker build -t myimage -f path/Dockerfile .  <span class="cmt"># custom Dockerfile path</span>
+docker images                          <span class="cmt"># list all images</span>
+docker rmi myimage                     <span class="cmt"># remove image</span>
+docker image prune -a                  <span class="cmt"># remove ALL unused images</span>
+docker history myimage                 <span class="cmt"># show layers and sizes</span>
+
+<span class="cmt">── Containers ───────────────────────────────────</span>
+docker run -d -p 443:443 myimage       <span class="cmt"># run detached with port mapping</span>
+docker run -it myimage sh              <span class="cmt"># run interactive shell</span>
+docker ps                              <span class="cmt"># running containers</span>
+docker ps -a                           <span class="cmt"># all containers (including stopped)</span>
+docker stop mycontainer                <span class="cmt"># graceful stop (SIGTERM → SIGKILL)</span>
+docker rm mycontainer                  <span class="cmt"># remove stopped container</span>
+docker exec -it mycontainer sh         <span class="cmt"># shell into running container</span>
+docker logs -f mycontainer             <span class="cmt"># stream logs</span>
+docker inspect mycontainer             <span class="cmt"># full JSON config/state</span>
+docker stats                           <span class="cmt"># live resource usage</span>
+docker cp file mycontainer:/path/      <span class="cmt"># copy file into container</span>
+
+<span class="cmt">── Volumes ──────────────────────────────────────</span>
+docker volume ls                       <span class="cmt"># list volumes</span>
+docker volume inspect myvolume         <span class="cmt"># details including host path</span>
+docker volume rm myvolume              <span class="cmt"># remove volume (must stop container first)</span>
+docker volume prune                    <span class="cmt"># remove all unused volumes</span>
+
+<span class="cmt">── Networks ─────────────────────────────────────</span>
+docker network ls                      <span class="cmt"># list networks</span>
+docker network inspect inception       <span class="cmt"># see containers on network</span>
+docker network create --driver bridge mynet
+
+<span class="cmt">── System ───────────────────────────────────────</span>
+docker system prune -af --volumes      <span class="cmt"># nuclear option: remove EVERYTHING</span>
+docker system df                       <span class="cmt"># disk usage by images/containers/volumes</span>
+        </div>
+      </div>
+
+      <h3>Docker Compose Commands</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">docker compose — essential commands</span>
+        </div>
+        <div class="code-body">
+<span class="kw">COMPOSE</span>=<span class="str">"docker compose -f srcs/docker-compose.yml"</span>
+
+<span class="cmt"># Build all images defined in compose file</span>
+<span class="fn">$COMPOSE</span> build
+
+<span class="cmt"># Build and start all services in background</span>
+<span class="fn">$COMPOSE</span> up -d --build
+
+<span class="cmt"># Start in foreground (all logs mixed)</span>
+<span class="fn">$COMPOSE</span> up
+
+<span class="cmt"># Stop services (containers remain)</span>
+<span class="fn">$COMPOSE</span> stop
+
+<span class="cmt"># Stop and remove containers + networks</span>
+<span class="fn">$COMPOSE</span> down
+
+<span class="cmt"># Stop and remove containers + volumes (data lost!)</span>
+<span class="fn">$COMPOSE</span> down -v
+
+<span class="cmt"># Check status</span>
+<span class="fn">$COMPOSE</span> ps
+
+<span class="cmt"># Stream logs from specific service</span>
+<span class="fn">$COMPOSE</span> logs -f wordpress
+
+<span class="cmt"># Restart a single service</span>
+<span class="fn">$COMPOSE</span> restart nginx
+
+<span class="cmt"># Run a one-off command</span>
+<span class="fn">$COMPOSE</span> exec mariadb mysqladmin ping -h localhost
+        </div>
+      </div>
+
+      <h3>Key Dockerfile Instructions Summary</h3>
+      <table class="compare-table">
+        <thead><tr><th>Instruction</th><th>Purpose</th><th>Creates Layer?</th></tr></thead>
+        <tbody>
+          <tr><td><code>FROM</code></td><td>Set base image</td><td>Yes</td></tr>
+          <tr><td><code>RUN</code></td><td>Execute command at build time</td><td>Yes</td></tr>
+          <tr><td><code>COPY</code></td><td>Copy files from build context</td><td>Yes</td></tr>
+          <tr><td><code>ADD</code></td><td>Like COPY but handles URLs/tar</td><td>Yes</td></tr>
+          <tr><td><code>ENV</code></td><td>Set environment variable (build + runtime)</td><td>Yes</td></tr>
+          <tr><td><code>ARG</code></td><td>Build-time variable only (not in final image)</td><td>No</td></tr>
+          <tr><td><code>EXPOSE</code></td><td>Document port (metadata only)</td><td>No</td></tr>
+          <tr><td><code>WORKDIR</code></td><td>Set working directory</td><td>Yes</td></tr>
+          <tr><td><code>USER</code></td><td>Switch to non-root user</td><td>No</td></tr>
+          <tr><td><code>ENTRYPOINT</code></td><td>Fixed executable (not overridable easily)</td><td>No</td></tr>
+          <tr><td><code>CMD</code></td><td>Default arguments (overridable)</td><td>No</td></tr>
+          <tr><td><code>HEALTHCHECK</code></td><td>Define health probe command</td><td>No</td></tr>
+          <tr><td><code>VOLUME</code></td><td>Declare mount point (creates anonymous volume)</td><td>No</td></tr>
+        </tbody>
+      </table>
+
+      <h3>OpenSSL TLS Testing Commands</h3>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></div>
+          <span class="code-lang">openssl — verify your TLS setup</span>
+        </div>
+        <div class="code-body">
+<span class="cmt"># Full TLS handshake details</span>
+openssl s_client -connect login.42.fr:<span class="num">443</span>
+
+<span class="cmt"># Verify TLS 1.3 works</span>
+openssl s_client -connect login.42.fr:<span class="num">443</span> -tls1_3
+
+<span class="cmt"># Verify TLS 1.2 works</span>
+openssl s_client -connect login.42.fr:<span class="num">443</span> -tls1_2
+
+<span class="cmt"># Verify old protocols are REJECTED</span>
+openssl s_client -connect login.42.fr:<span class="num">443</span> -tls1_1
+<span class="cmt"># Should output: no peer certificate available / handshake failure</span>
+
+<span class="cmt"># Read certificate info</span>
+openssl x509 -in /etc/nginx/ssl/server.crt -text -noout
+
+<span class="cmt"># Generate self-signed cert (quick command)</span>
+openssl req -x509 -nodes -days <span class="num">365</span> -newkey rsa:<span class="num">2048</span> \
+    -keyout server.key -out server.crt \
+    -subj <span class="str">"/C=MA/ST=Casablanca/O=42/CN=login.42.fr"</span>
+
+<span class="cmt"># Verify cert matches key (output should be identical)</span>
+openssl x509 -noout -modulus -in server.crt | md5sum
+openssl rsa  -noout -modulus -in server.key | md5sum
+        </div>
+      </div>
+
+      <div class="callout callout-success" style="margin-top:40px;">
+        <span class="callout-icon">🚀</span>
+        <div class="callout-content">
+          <div class="callout-title">You're ready. Now build it.</div>
+          <p class="callout-body">The depth you now have — Linux namespaces, cgroups, OverlayFS, TLS internals, PID 1, FastCGI, SQL privileges, secrets management — is exactly what separates a DevSecOps engineer from someone who just copies docker commands. Build the project, break it deliberately, fix it, and understand every line of every config file. That understanding is your real deliverable.</p>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end .content -->
+</main>
+
+<!-- FLOATING CONTROLS -->
+<div class="controls">
+  <button class="ctrl-btn" id="themeToggle" title="Toggle light/dark mode" aria-label="Toggle theme">🌙</button>
+  <a href="#" class="ctrl-btn" title="Back to top" aria-label="Back to top">↑</a>
+</div>
+
+<script>
+  // ── THEME TOGGLE ──────────────────────────────────────────
+  const themeBtn  = document.getElementById('themeToggle');
+  const html      = document.documentElement;
+
+  // Restore saved preference
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme === 'light') {
+    html.classList.add('light');
+    themeBtn.textContent = '☀️';
+  }
+
+  themeBtn.addEventListener('click', () => {
+    const isLight = html.classList.toggle('light');
+    themeBtn.textContent = isLight ? '☀️' : '🌙';
+    localStorage.setItem('theme', isLight ? 'light' : 'dark');
+  });
+
+  // ── SIDEBAR TOGGLE ────────────────────────────────────────
+  const sidebarBtn  = document.getElementById('sidebarToggle');
+  const body        = document.body;
+  const SIDEBAR_KEY = 'sidebarHidden';
+
+  // Restore saved sidebar state
+  if (localStorage.getItem(SIDEBAR_KEY) === 'true') {
+    body.classList.add('sidebar-hidden');
+    sidebarBtn.textContent = '▶';
+    sidebarBtn.title = 'Show sidebar';
+  }
+
+  sidebarBtn.addEventListener('click', () => {
+    const hidden = body.classList.toggle('sidebar-hidden');
+    sidebarBtn.textContent = hidden ? '▶' : '☰';
+    sidebarBtn.title = hidden ? 'Show sidebar' : 'Hide sidebar';
+    localStorage.setItem(SIDEBAR_KEY, hidden);
+  });
+
+  // ── PROGRESS BAR ─────────────────────────────────────────
+  window.addEventListener('scroll', () => {
+    const total = document.body.scrollHeight - window.innerHeight;
+    const progress = (window.scrollY / total) * 100;
+    document.getElementById('progress').style.width = progress + '%';
+  });
+
+  // ── SMOOTH SCROLL ─────────────────────────────────────────
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const href = a.getAttribute('href');
+      if (href === '#') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      const target = document.querySelector(href);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  // ── ACTIVE NAV HIGHLIGHT ──────────────────────────────────
+  const sections = document.querySelectorAll('.section[id]');
+  const navItems = document.querySelectorAll('.nav-item');
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        navItems.forEach(item => {
+          item.style.color = '';
+          item.style.background = '';
+          item.style.borderLeftColor = 'transparent';
+        });
+        const active = document.querySelector(`.nav-item[href="#${entry.target.id}"]`);
+        if (active) {
+          active.style.color = 'var(--text)';
+          active.style.background = 'var(--bg3)';
+          active.style.borderLeftColor = 'var(--accent)';
+        }
+      }
+    });
+  }, { threshold: 0.3, rootMargin: '-20% 0px -60% 0px' });
+
+  sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>

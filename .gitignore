@@ -1,0 +1,13 @@
+# Secrets
+secrets/
+
+# Environment file
+srcs/.env
+
+# OS files
+.DS_Store
+*.swp
+*~
+
+# Docker
+.docker/
