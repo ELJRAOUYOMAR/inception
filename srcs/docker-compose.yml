@@ -1,0 +1,173 @@
+services:
+
+# mandatory part
+  nginx:
+      build: ./requirements/nginx
+      container_name: nginx
+      image: nginx
+      ports:
+        - "443:443"
+      volumes:
+        - wordpress_data:/var/www/html:ro
+      networks:
+        - inception
+      depends_on:
+        wordpress:
+          condition: service_healthy
+      restart: on-failure
+    
+  wordpress:
+    build: ./requirements/wordpress
+    container_name: wordpress
+    image: wordpress
+    volumes:
+      - wordpress_data:/var/www/html
+    networks:
+      - inception
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    secrets:
+      - credentials
+      - db_password
+    restart: on-failure
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep php-fpm > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  mariadb:
+    build: ./requirements/mariadb
+    container_name: mariadb
+    image: mariadb
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - inception
+    env_file:
+      - .env
+    secrets:
+      - db_password
+      - db_root_password
+    restart: on-failure
+    healthcheck:
+      test: ["CMD-SHELL", "/usr/local/bin/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  
+# Bonus
+  redis:
+    build: ./requirements/bonus/redis
+    container_name: redis
+    image: redis
+    networks:
+      - inception
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s # check health every 10 seconds
+      timeout: 5s # wait 5 seconds for a response
+      retries: 5  # retry 5 times before marking the service as unhealthy
+
+  ftp:
+    build: ./requirements/bonus/ftp
+    container_name: ftp
+    image: ftp
+    ports:
+      - "21:21"
+      - "21100-21110:21100-21110"
+    volumes:
+      - wordpress_data:/var/www/html
+    networks:
+      - inception
+    env_file:
+      - .env
+    secrets:
+      - ftp_password
+    restart: on-failure
+    depends_on:
+      wordpress:
+        condition: service_healthy
+  adminer:
+    build: ./requirements/bonus/adminer
+    container_name: adminer
+    image: adminer
+    networks:
+      - inception
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: on-failure
+
+  static-site:
+    build: ./requirements/bonus/static-site
+    container_name: static-site
+    image: static-site
+    networks:
+      - inception
+    restart: on-failure
+
+  portainer:
+    build: ./requirements/bonus/portainer
+    container_name: portainer
+    image: portainer
+    ports:
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - portainer_data:/data
+    networks:
+      - inception
+    restart: on-failure
+
+  
+# Networks
+# Docker Network
+#       │
+#       └── Driver
+#            │
+#            ├── bridge
+#            ├── host
+#            ├── none
+#            ├── overlay
+#            └── macvlan
+networks:
+  inception:
+    driver: bridge
+
+# VOLUMES — Named volumes with local driver (NOT bind mounts)
+volumes:
+  wordpress_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/oel-jrao/data/wordpress
+  mariadb_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/oel-jrao/data/mariadb
+  portainer_data:
+    driver: local
+
+# SECRETS — Read from files, never in git
+secrets:
+  credentials:
+    file: ../secrets/credentials.txt
+  db_password:
+    file: ../secrets/db_password.txt
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  ftp_password:
+    file: ../secrets/ftp_password.txt
