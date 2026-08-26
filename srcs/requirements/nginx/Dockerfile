@@ -16,7 +16,8 @@ RUN mkdir -p /etc/nginx/ssl \
 # Copy nginx configuration file
 # COPY conf/nginx.conf /etc/nginx/conf.d/default.conf
 COPY ./conf/nginx.conf /etc/nginx/sites-available/default
-COPY ./html /var/www/html
+# Copy HTML files to the web root
+# COPY ./html /var/www/html
 
 
 # remove default sites
@@ -27,7 +28,8 @@ RUN rm -rf /etc/nginx/sites-enabled/default \
 EXPOSE 443
 
 # Start Nginx in the foreground (PID 1 best practice)
-CMD ["nginx", "-g", "daemon off;"]  # nginx exits -> PID 1 exits -> container stops
+# nginx exits -> PID 1 exits -> container stops
+CMD ["nginx", "-g", "daemon off;"]
 
 
 

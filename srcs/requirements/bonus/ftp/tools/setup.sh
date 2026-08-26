@@ -9,6 +9,10 @@ if ! id "${FTP_USER}" &>/dev/null; then
     # -m -> create home directory
     # -d /var/www/html -> set home directory to /var/www/html
     # -s /usr/sbin/nologin -> set shell to nologin(prevent shell login)
+    # Allow nologin shell for PAM (pam_shells.so in /etc/pam.d/vsftpd
+    # rejects login for any user whose shell isn't listed here)
+    grep -qxF '/usr/sbin/nologin' /etc/shells || echo '/usr/sbin/nologin' >> /etc/shells
+
     useradd -m -d /var/www/html -s /usr/sbin/nologin "${FTP_USER}"
     # set password for ftp user
     echo "${FTP_USER}:${FTP_PASS}" | chpasswd

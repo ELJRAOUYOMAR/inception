@@ -47,6 +47,25 @@ if [ ! -d "/var/lib/mysql/mysql" ]; then
 	wait "$TEMP_PID" 2>/dev/null || true
 
 	echo "[inception] MariaDB initialization complete."
+else
+	echo "[inception] Starting MariaDB to verify application access..."
+	mariadbd --user=mysql &
+	TEMP_PID=$!
+
+	until mariadb-admin ping --silent 2>/dev/null; do
+		sleep 1
+	done
+
+	mariadb -u root -p"${DB_ROOT_PASS}" <<-EOSQL
+		CREATE DATABASE IF NOT EXISTS \`${MYSQL_DATABASE}\`;
+		CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${DB_PASS}';
+		ALTER USER '${MYSQL_USER}'@'%' IDENTIFIED BY '${DB_PASS}';
+		GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%';
+		FLUSH PRIVILEGES;
+	EOSQL
+
+	kill "$TEMP_PID"
+	wait "$TEMP_PID" 2>/dev/null || true
 fi
 
 echo "[inception] Starting MariaDB server..."
