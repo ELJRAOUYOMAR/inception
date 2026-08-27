@@ -4,7 +4,7 @@ services:
   nginx:
       build: ./requirements/nginx
       container_name: nginx
-      image: nginx:inception
+      image: nginx
       ports:
         - "443:443"
       volumes:
@@ -19,7 +19,7 @@ services:
   wordpress:
     build: ./requirements/wordpress
     container_name: wordpress
-    image: wordpress:inception
+    image: wordpress
     volumes:
       - wordpress_data:/var/www/html
     networks:
@@ -45,7 +45,7 @@ services:
   mariadb:
     build: ./requirements/mariadb
     container_name: mariadb
-    image: mariadb:inception
+    image: mariadb
     volumes:
       - mariadb_data:/var/lib/mysql
     networks:
@@ -68,7 +68,7 @@ services:
   redis:
     build: ./requirements/bonus/redis
     container_name: redis
-    image: redis:inception
+    image: redis
     networks:
       - inception
     restart: on-failure
@@ -81,7 +81,7 @@ services:
   ftp:
     build: ./requirements/bonus/ftp
     container_name: ftp
-    image: ftp:inception
+    image: ftp
     ports:
       - "21:21"
       - "21100-21110:21100-21110"
@@ -100,7 +100,7 @@ services:
   adminer:
     build: ./requirements/bonus/adminer
     container_name: adminer
-    image: adminer:inception
+    image: adminer
     networks:
       - inception
     depends_on:
@@ -111,7 +111,7 @@ services:
   static-site:
     build: ./requirements/bonus/static-site
     container_name: static-site
-    image: static-site:inception
+    image: static-site
     networks:
       - inception
     restart: on-failure
@@ -119,7 +119,7 @@ services:
   portainer:
     build: ./requirements/bonus/portainer
     container_name: portainer
-    image: portainer:inception
+    image: portainer
     ports:
       - "9443:9443"
     volumes:
