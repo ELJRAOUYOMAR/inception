@@ -14,13 +14,9 @@ RUN mkdir -p /etc/nginx/ssl \
         -out /etc/nginx/ssl/nginx.crt
 
 # Copy nginx configuration file
-# COPY conf/nginx.conf /etc/nginx/conf.d/default.conf
 COPY ./conf/nginx.conf /etc/nginx/sites-available/default
-# Copy HTML files to the web root
-# COPY ./html /var/www/html
 
-
-# remove default sites
+# remove default sites & create a symbolic link to the new configuration file
 RUN rm -rf /etc/nginx/sites-enabled/default \
     && ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
 

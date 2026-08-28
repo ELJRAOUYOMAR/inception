@@ -120,8 +120,8 @@ services:
     build: ./requirements/bonus/portainer
     container_name: portainer
     image: portainer:inception
-    ports:
-      - "9443:9443"
+    # ports:
+    #   - "9443:9443"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - portainer_data:/data
