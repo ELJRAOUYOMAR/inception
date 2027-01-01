@@ -7,7 +7,7 @@ all: setup build up
 setup:
 	@mkdir -p $(DATA_DIR)/wordpress
 	@mkdir -p $(DATA_DIR)/mariadb
-
+	
 build:
 	docker compose -f $(COMPOSE_FILE) --env-file $(ENV_FILE) build		# Build the images
 
